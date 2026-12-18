@@ -15567,8 +15567,11 @@ CheckForNewlyLoadedMapAreas_East:
 ; $0173B9-$017481 LOCAL JUMP LOCATION
 Overworld_DrawHorizontalStrip:
 {
-    ; Get the direction of the transition if there is one.
+    ; Get the direction of the travel if there is one.
     LDA.w $0416 : AND.w #$0002 : TAX
+
+    ; Add an offset to counter the position of the Y ring index and the
+    ; direction of travel.
     LDA.b $84
     SEC : SBC.l Pool_BufferAndBuildTile16Stripes_verticalScrollTileOffset, X : TAY
 
@@ -15711,8 +15714,11 @@ Overworld_DrawHorizontalStrip:
 ; $017482-$017549 JUMP LOCATION
 Overworld_DrawVerticalStrip:
 {
-    ; Get the direction of the transition if there is one.
+    ; Get the direction of the travel if there is one.
     LDA.w $0416 : AND.w #$0004 : LSR : TAX
+
+    ; Add an offset to counter the position of the Y ring index and the
+    ; direction of travel.
     LDA.b $84
     SEC : SBC.l Pool_BufferAndBuildTile16Stripes_verticalScrollTileOffset, X : TAY
 
