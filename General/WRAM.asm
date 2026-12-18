@@ -4673,11 +4673,18 @@ struct WRAM $7E0000
     ; ===========================================================================
 
     ; $0500[0x40] - (Overworld, Tilemap)
-    .OWTile16Buffer:
-        ; Used in the overworld as a buffer for tile16 while drawing horizontal
-        ; and vertical strips. Used in bank 0x02. Indexed by OWTMHScroll and
-        ; OWTMVScroll. TODO: Confirm if is actually [0x40], I'm seeing
-        ; confilicting info.
+    .OWTile16RingBuffer:
+        ; 0x20-entry / 0x40-byte cyclic Tile16 staging buffer used by overworld
+        ; tilemap-stripe construction in bank 0x02.
+        ; Writers wrap the byte offset with AND.w #$003F.
+        ; During horizontal camera movement, slots are ordered by the physical
+        ; OWTile16VRingIndex, the buffer stages an incoming column.
+        ; During vertical camera movement, slots are ordered by the physical
+        ; OWTile16HRingIndex, the buffer stages an incoming row.
+        ; The conversion routines always consume physical slots 0x00-0x0F and
+        ; 0x10-0x1F separately:
+        ;     Horizontal camera movement: Top and bottom tilemap halves.
+        ;     Vertical camera movement:   Left and right tilemap halves.
 
     ; $0500[0x20] - (Dungeon, Objects)
     .DunManipObjProp: skip $20
@@ -8402,12 +8409,14 @@ struct WRAM $7E0000
     ; Low-priority  Sprites (OAM priority 0)
 
     ; $7E2000[0x2000] - (Overworld, Tile16)
-    .OverworldTil16Buffer: skip $02
+    .OverworldTile16Buffer: skip $02
         ; Complete current overworld area in Tile16. Large areas take up the
         ; whole 0x2000 byte buffer, small areas only take up 0x0800.
         ; For large areas, incoming Tile16 rows or columns are expanded on
         ; demand to Tile8 tilemap words while scrolling, then uploaded into the
         ; wrappedBG2 VRAM tilemap.
+        ; X and Y range from 0x00 through 0x3F. This is logical world-map order,
+        ; not the four-quadrant physical layout used by the BG2 VRAM tilemap.
 
     ; The live 64x64 Tile16 area map is stored at $7E2000. When camera scrolling
     ; crosses a 16x16 Tile16 boundary, $0416 selects an incoming edge. The 
