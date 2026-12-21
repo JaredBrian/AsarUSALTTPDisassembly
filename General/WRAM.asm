@@ -72,9 +72,6 @@ struct WRAM $7E0000
     ; use of changing the direct page feature and leaves it at #$0000 the
     ; entire game.
 
-    ; TODO: Go back and check for word and long calls for each of these for
-    ; other uses.
-
     ; $00[0x10] - (Main)
     .Work: skip $10
         ; Generic work RAM. Used for temporary calculations. Should not be used
@@ -172,10 +169,122 @@ struct WRAM $7E0000
 
     ; $17[0x01] - (GFX, Main, NMI)
     .SpecialDMARoutine: skip $01
-        ; Value based flag that, if nonzero, indexes one of a set of specialized
-        ; subroutines to execute during NMI. Examples of these are updating 
-        ; portions of the sprite chr region in VRAM.
-        ; TODO: Document each value.
+        ; A DMA routine index used to run a sepecialized subroutine to execute
+        ; during NMI. Most values perform a VRAM DMA transfer. Many of the
+        ; CHR-upload entries are graphics-loader implementation steps rather
+        ; than distinct player actions.
+        ; 0x00 - NMI_UploadTilemap_doNothing
+        ;        Does nothing and returns. Default/no specialized transfer.
+        ; 0x01 - NMI_UploadTilemap
+        ;        Uploads 0x0800 bytes from the raw tilemap buffer at $1000 to a
+        ;        VRAM destination selected by $0116.
+        ;        Ex: Dungeon room-quadrant tilemap updates, including room
+        ;        loading and restoring the room after closing the dungeon map.
+        ; 0x02 - NMI_UploadBg3Text
+        ;        Uploads 0x07E0 bytes of staged text data:
+        ;            $7F0000 -> VRAM 0x7C00
+        ;        Ex: Text-box text and border redraws while dialogue is shown.
+        ; 0x03 - NMI_UpdateScrollingOwMap
+        ;        Consumes the large-overworld scrolling DMA list at $1100.
+        ;        Ex: While walking through a large overworld area, updates
+        ;        the incoming Tile16 row or column after the camera crosses a
+        ;        16x16-pixel Tile16 boundary.
+        ; 0x04 - NMI_UploadSubscreenOverlay
+        ;        Uploads the complete 0x2000-byte subscreen-overlay tilemap from
+        ;        $7F2000-$7F3FFF using VRAM targets prepared at $7F4000.
+        ;        Ex: Loading or rebuilding an overworld/special-overworld
+        ;        subscreen overlay.
+        ; 0x05 - NMI_UpdateMovingWallTilemap
+        ;        Uploads two 0x0040-byte vertical-stride tilemap strips from
+        ;        $7EC880 and $7EC8C0.
+        ;        Ex: Moving-wall dungeon effects.
+        ; 0x06 - NMI_DoNothing
+        ;        Does nothing and returns. No vanilla player-visible use
+        ;        identified. ZScream Custom Overworld: Used in custom
+        ;        overworld ASM.
+        ; 0x07 - NMI_LightWorldMode7Tilemap
+        ;        Builds the Light World Mode 7 map tilemap from ROM data in
+        ;        Bank 0x0A through 0x80 separate 0x0020-byte DMA transfers.
+        ;        Ex: Opening the Light World overworld map.
+        ; 0x08 - NMI_UpdateLeftBg2Tilemaps
+        ;        Uploads two 0x0800-byte tilemap halves:
+        ;            $7F0000 -> VRAM 0x0000
+        ;            $7F0800 -> VRAM 0x0800
+        ;        Ex: Drawing or redrawing the left half of the dungeon-map
+        ;        layout tilemap.
+        ; 0x09 - NMI_UpdateBgChrSlots_3_to_4
+        ;        Uploads 0x1000 bytes of staged CHR data:
+        ;            $7F0000 -> VRAM 0x2C00
+        ;        Ex: One phase of loading transition/auxiliary dungeon or
+        ;        overworld graphics after an area change.
+        ; 0x0A - NMI_UpdateBgChrSlots_5_to_6
+        ;        Uploads 0x1000 bytes of staged CHR data:
+        ;            $7F1000 -> VRAM 0x3400
+        ;        Ex: The following phase of the same auxiliary graphics-load
+        ;        process used during area and room transitions.
+        ; 0x0B - NMI_UpdateChrHalfSlot
+        ;        Uploads 0x0400 bytes:
+        ;            $7F1000 -> VRAM 0xXX00
+        ;        XX is supplied by $0116, which is written as the high byte of
+        ;        the VRAM word address.
+        ;        Ex: Loading one partial CHR/GFX slot when only a small
+        ;        graphics-sheet update is needed.
+        ; 0x0C - NMI_UploadSubscreenOverlay_secondHalf
+        ;        Uploads the second 0x1000-byte half of the subscreen overlay:
+        ;            $7F3000 -> targets from the second half of $7F4000.
+        ;        Ex: Completing a split overlay upload over multiple frames.
+        ; 0x0D - NMI_UploadSubscreenOverlay_firstHalf
+        ;        Uploads the first 0x1000-byte half of the subscreen overlay:
+        ;            $7F2000 -> targets from the first half of $7F4000.
+        ;        Ex: Beginning a split overlay upload over multiple frames.
+        ; 0x0E - NMI_UpdateChr_Bg0
+        ;        Uploads 0x1000 bytes:
+        ;            $7F0000 -> VRAM 0x2000.
+        ;        Ex: Graphics-loader update for the engine's BG0 CHR slot.
+        ; 0x0F - NMI_UpdateChr_Bg1
+        ;        Uploads 0x1000 bytes:
+        ;            $7F0000 -> VRAM 0x2800.
+        ;        Ex: graphics-loader update for the engine's BG1 CHR slot.
+        ; 0x10 - NMI_UpdateChr_Bg2
+        ;        Uploads 0x1000 bytes:
+        ;            $7F0000 -> VRAM 0x3000.
+        ;        Ex: Graphics-loader update for the engine's BG2 CHR slot.
+        ; 0x11 - NMI_UpdateChr_Bg3
+        ;        Uploads 0x1000 bytes:
+        ;            $7F0000 -> VRAM 0x3800.
+        ;        Ex: Graphics-loader update for the engine's BG3 CHR slot.
+        ; 0x12 - NMI_UpdateChr_Spr0
+        ;        Uploads 0x0800 bytes:
+        ;            $7F0000 -> VRAM 0x4400.
+        ;        Ex: Graphics-loader update for engine sprite CHR slot 0.
+        ; 0x13 - NMI_UpdateChr_Spr2
+        ;        Uploads 0x1000 bytes:
+        ;            $7F0000 -> VRAM 0x5000.
+        ;        Ex: Graphics-loader update for engine sprite CHR slot 2.
+        ; 0x14 - NMI_UpdateChr_Spr3
+        ;        Uploads 0x1000 bytes:
+        ;            $7F0000 -> VRAM 0x5800.
+        ;        Ex: Graphics-loader update for engine sprite CHR slot 3.
+        ; 0x15 - NMI_DarkWorldMode7Tilemap
+        ;        Applies a 0x0400-byte scattered Mode 7 tilemap update from the
+        ;        Dark World map data staged at $1000-$13FF.
+        ;        Ex: Opening the overworld map while in the Dark World.
+        ; 0x16 - NMI_UpdateBg3ChrForDeathMode
+        ;        Uploads Game Over/death-mode graphics in two transfers:
+        ;            $7E2000 -> VRAM 0x7800, 0x0800 bytes
+        ;            $7E3400 -> VRAM 0x7D00, 0x0600 bytes
+        ;        Ex: The Game Over sequence when Link does not revive from a
+        ;        bottled fairy.
+        ; 0x17 - NMI_UpdateBarrierTileChr
+        ;        Uploads 0x0100 bytes:
+        ;            $7F0000 -> VRAM 0x3D00.
+        ;        Ex: Changing the dungeon crystal-peg / blue-orange barrier
+        ;        graphics after activating a crystal switch.
+        ; 0x18 - NMI_UpdateStarTiles
+        ;        Uploads 0x0040 bytes:
+        ;            $7F0000 -> VRAM 0x3ED0.
+        ;        Ex: Updating Star Tile graphics after stepping on or moving
+        ;        a Star Tile in a dungeon.
 
     ; $18[0x01] - (GFX, Main, NMI)
     .GFXUpdateFlag: skip $01
@@ -258,7 +367,7 @@ struct WRAM $7E0000
         ; or the maiden being teleported to the Dark World.
 
     ; $24[0x02] - (Dungeon, Overworld)
-    .PlayerZCoord:
+    .PlayerZCoord: skip $01
         ; 0xFFFF usually, but if the Player is elevated off the ground it is
         ; considered to be his Z coordinate. That is, it's his height off of
         ; the ground.
@@ -451,6 +560,13 @@ struct WRAM $7E0000
         ; u - Unused.
         ; d - Debug flag. Checked in one place, but never set.
 
+    ; $3C[0x02] - (Player, Cutscene)
+    .MedallionReceptionTimer:
+        ; A countdown used while the player receives the Ether or Bombos
+        ; Medallion. Initialized to 0x00C0 for Ether and 0x00E0 for Bombos.
+        ; Also overlaps the Desert Palace tablet delay, which initializes the
+        ; low byte at $3C to 0x01 before Link_PerformDesertPrayer.
+
     ; $3C[0x01] - (Input)
     .SwordAnimationStep: skip $01
         ; An animation step counter for sword swings. Doubles as a counter for
@@ -528,9 +644,9 @@ struct WRAM $7E0000
         ; hide the player sprite offscreen while loading, usually when exiting
         ; dungeons.
 
-    ; $45[0x01] - (Polyhedral)
-    .Poly_Unknown_45: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
+    ; $45[0x03] - (Polyhedral)
+    .PolyVertexSource: skip $01
+        ; Signed 3-component source vertex loaded from the active polyhedral shape.
 
     ; $46[0x01] - (Player)
     .PlayerRecoilTimer: skip $01
@@ -540,6 +656,10 @@ struct WRAM $7E0000
     ; $47[0x01] - (Player)
     .WeapponTinkTimer: skip $01
         ; Weapon tink spark timer.
+
+    ; $48[0x02] - (Polyhedral)
+    .PolyProjectedCoordA:
+        ; 16-bit rotation intermediate, then first projected screen-coordinate result.
 
     ; $48[0x01] - (Player, OAM)
     .PlayerPushAction: skip $01
@@ -554,7 +674,7 @@ struct WRAM $7E0000
         ;   t - harder push
 
     ; $49[0x02] - (Player)
-    .PlayerForceMove:
+    .PlayerForceMove: skip $01
         ; This address is written to make the player move in any given direction.
         ; When indoors. In dungeons it is cleared every frame. When outdoors, it 
         ; is not cleared every frame. This works by overwriting the joypad input,
@@ -584,20 +704,18 @@ struct WRAM $7E0000
         ; 0x0E - North West (facing south)
         ; 0x0F - North West (facing south)
 
-    ; $49[0x01] - (Polyhedral)
-    .Poly_Unknown_49: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
-    ; $4A[0x01] - (Polyhedral)
-    .Poly_Unknown_4A: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
-    ; TODO: Go through a bunch of these vars and check for double Polyhedral uses.
+    ; $4A[0x02] - (Polyhedral)
+    .PolyProjectedCoordB: skip $01
+        ; 16-bit rotation intermediate, then second projected screen-coordinate result.
 
     ; $4B[0x01] - (Player)
     .PlayerVisible: skip $01
         ; The player's visibility status. If set to 0x0C, the player will
         ; disappear.
+
+    ; $4C[0x02] - (Polyhedral)
+    .PolyProjectionDepth:
+        ; 16-bit rotated depth value used as the projection divisor/scaling term.
 
     ; $4C[0x01] - (Item)
     .CapeDrainTimer: skip $01
@@ -647,13 +765,22 @@ struct WRAM $7E0000
         ;        (Lower layer shutter doors)
 
     ; $4E[0x01] - (Polyhedral)
-    .Poly_Unknown_4E: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
+    .PolyFaceHeader: skip $01
+        ; Bit 7 is a back-face/reversal permission flag.
+        ; Bits 0-6 provide the face vertex count.
+
+    ; $4F[0x01] - (Polyhedral)
+    .PolyFaceColorDescriptor:
+        ; Foreground and background shade/mask selectors for the active face.
 
     ; $4F[0x01] - (Player, SFX)
     .DashSFXTimer: skip $01
         ; Index for creating the dashing sound effect. If frozen to a single
         ; value, no sound occurs.
+
+    ; $50[0x08] - (Polyhedral)
+    .PolyTrigFactors: skip $08
+        ; Signed sine/cosine factors for the active two-axis rotation.
 
     ; $50[0x01] - (Player)
     .PlayerStrafeFlag: skip $01
@@ -676,18 +803,13 @@ struct WRAM $7E0000
         ; supposed to land to when falling in a hole.
 
     ; $52[0x01] - (Attract)
-    .AttractBrightnessFlag1:
+    .AttractBrightnessFlag1: skip $01
         ; Used as a flag during fade in from darkness when transitioning to
         ; the throne room scene. Once the screen is fully bright, this
         ; variable is set to 1. AttractBrightnessFlag2 is also used for this
         ; purpose but in different scenes. This also doubles as a flag to
         ; indicate whether or not to draw the maiden in the maiden warp
         ; scene. If non-zero don't draw the maiden.
-
-    ; $52[0x01] - (Polyhedral)
-    .PolyCosCalc: skip $01
-        ; TODO: Has some sort of use in the Polyhedral code. Appears to 
-        ; store a cosine value.
 
     ; $53[0x02] - (Player)
     .PlayerTargetX: skip $02
@@ -713,6 +835,11 @@ struct WRAM $7E0000
         ; 0x01 to 0x0F - slow
         ; 0x10 and up  - fast.
         ; Negative values actually reverse your direction.
+
+    ; $58[0x08] - (Polyhedral)
+    .PolyRotationTerms:
+        ; Four 16-bit multiplication-derived rotation terms:
+        ; $58:$59, $5A:$5B, $5C:$5D, and $5E:$5F.
 
     ; $58[0x01] - (Player)
     .PlayerStairTile: skip $01
@@ -787,12 +914,20 @@ struct WRAM $7E0000
 
     ; $5E[0x01] - (Player)
     .PlayerSpeed: skip $01
-        ; Speed setting for the player. The different values this can be set
-        ; to index into a table that sets his real speed. Some common values:
-        ; 0x00 - Normal walking speed
-        ; 0x02 - Walking (or dashing) on stairs
-        ; 0x10 - Dashing
-        ; TODO: Check if 0x12 is possible.
+        ; Base movement-mode index used by Link_HandleVelocity to index
+        ; SubVelocityValues. The routine adds 0x00 for cardinal movement or
+        ; 0x01 for diagonal movement, then indexes SubVelocityValues to obtain
+        ; the actual subvelocity amount.
+        ; 0x00 - Normal walking.
+        ; 0x02 - Stair movement.
+        ; 0x0C - Walking with sword out, carrying an item, or sloshing.
+        ; 0x10 - Pegasus dash.
+        ; 0x12 - Pushing a block; confirmed for Cane of Somaria block
+        ;        interaction.
+        ; 0x14 - Pulling a statue or scripted walking toward the Triforce.
+        ;
+        ; For example, base value 0x12 selects SubVelocityValues index 0x12 for
+        ; cardinal block pushing or index 0x13 for diagonal block pushing.
 
     ; $5F[0x02] - (Dungeon, Overworld)
     .TileManip:
@@ -927,7 +1062,7 @@ struct WRAM $7E0000
         ; this will contain the value that $6B would have.
 
     ; $6E[0x02] - (Player, Tile Attribute, High Junk)
-    .PlayerDWallTile: skip $01
+    .PlayerDWallTile: skip $02
         ; Tile act bitfield used by slopes.
         ; High byte has an explicit STZ as well, but it is never used.
         ; .... ssss
@@ -958,7 +1093,7 @@ struct WRAM $7E0000
         ; Possibly used in the context of chests.
 
     ; $79[0x01] - (Player)
-    .SpinAttackTimer: skip $01s
+    .SpinAttackTimer: skip $01
         ; Spin attack timer
         ; Fully charged at 48 (0x30)
         ; Hardcapped at 64 (0x40)
@@ -1015,8 +1150,43 @@ struct WRAM $7E0000
         ; 0xA0 and above are unused
 
     ; $8C[0x01] - (Overworld)
-    .OverlayIndex: skip $01
-        ; Subscreen Overlay index. TODO: Add the corrsiponding overlays here.
+    .SubScreenOverlayIndex: skip $01
+        ; Active subscreen-overlay area/index.
+        ; When loading an ambient/special overlay, the game temporarily treats 
+        ; the selected overlay as an overworld area: it writes the selected 
+        ; value to both OWAreaIndex ($8A) and this variable, loads the overlay 
+        ; Map32/Map16 data, then restores the real OWAreaIndex while retaining 
+        ; this value as the active overlay identity.
+        ; List of valid values:
+        ; 0x00 - No selected ambient/special overlay.
+        ; 0x93 - Triforce Room special overlay.
+        ;        Selected for the special overworld scene reached through exit
+        ;        room 0x0189.
+        ; 0x94 - Under-the-bridge special overlay.
+        ;        Selected for the special overworld scene reached through exit
+        ;        room 0x0181. Uses the second horizontal half of its overlay
+        ;        data.
+        ; 0x95 - Light World Death Mountain sky overlay.
+        ;        Used in Light World overworld areas 0x03, 0x05, and 0x07.
+        ; 0x96 - Default Pyramid background overlay.
+        ;        Used by most ordinary non-rain overlay loads. This avoids having
+        ;        to reload the Pyramid background during the normal transition
+        ;        between overworld areas 0x65 and 0x5B.
+        ; 0x97 - First fog overlay.
+        ;        Used by the Master Sword pedestal special area before the Master
+        ;        Sword has been obtained.
+        ; 0x9C - Dark World Death Mountain lava overlay.
+        ;        Used in Dark World overworld areas 0x43, 0x45, and 0x47.
+        ; 0x9D - Second fog overlay.
+        ;        Used in the Dark World Skull Woods area and in the Light World
+        ;        Lost Woods before the Master Sword has been obtained.
+        ; 0x9E - Lost Woods forest-canopy overlay.
+        ;        Used in the Light World Lost Woods after the Master Sword has
+        ;        been obtained.
+        ; 0x9F - Rain overlay.
+        ;        Used during the opening rain state and for rain-capable
+        ;        overworld conditions, including the Evil Swamp / Misery Mire
+        ;        area beforeits relevant event state changes.
 
     ; $8D[0x01] - 
     .StepAnimationTimer: skip $01
@@ -1225,23 +1395,42 @@ struct WRAM $7E0000
 
     ; $B0[0x02] - (Polyhedral)
     .PolyCrossProduct: skip $02
-        ; Signed 16-bit determinant / cross-product result used by the polyhedral
-        ; renderer for face-orientation testing.
-        ; Produced by Polyhedral_CalculateCrossProduct. The caller branches on
-        ; the signed/zero result to determine whether to draw, reject, or
-        ; reorder a face. TODO: Verify and refine comment.
+        ; Transient signed 16-bit projected-face determinant.
+        ; Produced by Polyhedral_CalculateCrossProduct from the first three
+        ; projected face vertices:
+        ;   ((x1 - x0) * (y2 - y1))
+        ; - ((x2 - x1) * (y1 - y0))
+        ; Equivalent to cross(point1 - point0, point2 - point0). The caller
+        ; immediately tests the signed/zero result as a face-winding test:
+        ;   Positive - Draw the face normally with its foreground shade.
+        ;   Zero     - Degenerate face; do not draw.
+        ;   Negative - Skip the face unless face-header bit 7 permits it; the
+        ;              permitted path reverses its vertex order and draws it
+        ;              with its background shade.
+
+    ; $B2[0x02] - (Polyhedral)
+    .PolyProjectionMagnitude:
+        ; Absolute rotated-coordinate magnitude used as a hardware-division dividend.
+
+    ; $B2[0x02] - (Polyhedral)
+    .PolyFillLineMask:
+        ; 16-bit left/right clipping mask used while rasterizing a face scanline.
 
     ; $B2[0x02] - (Dungeon)
     .DunDrawObjWidth: skip $02
         ; Width indicator for drawing dungeon objects.
 
     ; $B4[0x02] - (Dungeon)
-    .DunDrawObjHeight: skip $02
+    .DunDrawObjHeight: skip $01
         ; Height indicator for drawing dungeon objects.
 
-    ; $B6[0x01] - (Free)
-    .Free_B6: skip $01
-        ; Free RAM
+    ; $B5[0x04] - (Polyhedral)
+    .PolyBitmapColorMask: skip $02
+        ; Selected 32-bit bitplane/color mask used while rasterizing the
+        ; polyhedral bitmap:
+        ;
+        ; $B5:$B6 - Lower 16 bits.
+        ; $B7:$B8 - Upper 16 bits.
 
     ; $B7[0x03] - (Dungeon)
     .DunRoomDataPtr:
@@ -1252,26 +1441,32 @@ struct WRAM $7E0000
 
     ; $B7[0x02] - (Polyhedral)
     .PolyBitmapColorMaskHigh: skip $02
-        ; Upper 16 bits of a 32-bit bitmap color mask.
-        ; The lower 16 bits are at $B5-$B6.
-        ; Used while filling polyhedral bitmap scanlines.
-        ; TODO: Verify and refine comment.
+        ; Upper 16 bits of the active 32-bit planar bitmap color mask.
+        ; $B5-$B6 - Lower 16 bits.
+        ; $B7-$B8 - Upper 16 bits.
+        ; Polyhedral_SetColorMask expands the active face's shade/color
+        ; selector through a 32-bit mask table. Polyhedral_FillLine combines
+        ; this word with its span mask to update the second bitmap word at
+        ; destination + 0x10.
 
-    ; $B9[0x01] - (Polyhedral)
-    .PolyBitmapRowOffset: skip $01
-        ; Even row/word offset, ranging through a small bitmap block.
-        ; Combined with face/scanline information to index the polyhedral bitmap
-        ; destination buffer.
-        ; TODO: Verify and refine comment.
+    ; $B9[0x02] - (Polyhedral)
+    .PolyBitmapScanlineOffset: skip $01
+        ; Current 16-bit destination offset into the polyhedral bitmap buffer.
+        ; Polyhedral_FillLine combines this word with edge-coordinate bits to
+        ; form a destination index in the bitmap buffer at $7EE800-$7EEFFF.
+        ; Even within-block scanline offset. Initialized from the low three
+        ; bits of the starting projected coordinate, multiplied by two, 
+        ; advances by 0x02 per filled scanline and wraps after 0x0E.
 
     ; $BA[0x02] - (Dungeon)
-    .DunObjPtrOff: skip $01
+    .DunObjPtrOff: skip $02
         ; Often used as a position into a buffer of data during dungeon room
         ; loading. Used as an offset for DunObjPtr.
 
-    ; $BC[0x01] - (Free)
-    .Free_BC: skip $01
-        ; Free RAM
+    ; $BC[0x01] - (Polyhedral)
+    .PolyFillLineLeftGroup: skip $01
+        ; Masked left-edge coordinate group used by Polyhedral_FillLine when
+        ; comparing the left and right raster positions.
 
     ; $BD[0x02] - (GFX)
     .GFX3BPPTemp1:
@@ -1314,10 +1509,6 @@ struct WRAM $7E0000
         ; in the range $7E2000 - $7E5FFF. Used to draw objects on different BGs 
         ; than where they were placed or on multiple BGs. See DunDrawObjAddHigh.
 
-    ; $BF[0x01] - (Polyhedral)
-    .Poly_Unknown_BF: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
     ; $C0[0x1E] - (Dungeon)
     .DunDrawObjAddHigh: 
         ; (Bank 0x01) 10 entries of 3 bytes each. Used as a series of long
@@ -1325,58 +1516,52 @@ struct WRAM $7E0000
         ; in the range $7E2000 - $7E5FFF. Used to draw objects on different BGs 
         ; than where they were placed or on multiple BGs. See DunDrawObjAddLow.
 
-    ; $C0[0x01] - (Polyhedral)
-    .Poly_Unknown_C0: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
+    ; $C0[0x09] - (Polyhedral)
+    .PolyFaceProjectedPoints: skip $01
+        ; Temporary projected-point buffer for the active polyhedral face.
+        ; $C0 - Number of coordinate bytes: 0x06 for a triangle, 0x08 for a quad.
+        ; $C1-$C8 - Up to four projected two-byte vertex-coordinate pairs.
+        ; The first three points are used by Polyhedral_CalculateCrossProduct.
+        ; $C0      - Coordinate-byte count: 0x06 for a triangle, 0x08 for a quad.
+        ; $C1:$C2  - Projected point 0.
+        ; $C3:$C4  - Projected point 1.
+        ; $C5:$C6  - Projected point 2.
+        ; $C7:$C8  - Projected point 3, when present.
 
     ; $C1[0x02] - (File Select)
-    .ValidFileArray2:
+    .ValidFileArray2: skip $02
         ; (Bank 0x0C) The second entry in an array of 1 word each, one for each
         ; save file.
         ; 0 if there is no save file in that slot.
         ; 1 if there is a save file in that slot.
         ; See ValidFileArray1 and ValidFileArray3.
 
-    ; $C1[0x01] - (Polyhedral)
-    .Poly_Unknown_C1: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
-    ; $C2[0x01] - (Polyhedral)
-    .Poly_Unknown_C2: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
-    ; $C3[0x01] - (Polyhedral)
-    .Poly_Unknown_C3:
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
     ; $C3[0x02] - (File Select)
-    .ValidFileArray3: skip $01
+    .ValidFileArray3: skip $04
         ; (Bank 0x0C) The third entry in an array of 1 word each, one for each
         ; save file.
         ; 0 if there is no save file in that slot.
         ; 1 if there is a save file in that slot.
         ; See ValidFileArray1 and ValidFileArray2.
 
-    ; $C4[0x01] - (Polyhedral)
-    .Poly_Unknown_C4: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
-    ; $C5[0x01] - (Polyhedral)
-    .Poly_Unknown_C5: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
-    ; $C6[0x01] - (Polyhedral)
-    .Poly_Unknown_C6: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
-    ; $C7[0x01] - (Polyhedral)
-    .PlayerRecoilUnknown: skip $01
-        ; Written to in bank 02 and 06. Something to do with recoil. Possibly
-        ; unused as its seems to be only written to. TODO: Confirm this.
+    ; $C7[0x01] - (Player, Sprite, Junk)
+    .Junk_C7: skip $01
+        ; Write-only mirror of the recoil parameter at $29.
+        ; Sprite_ApplyRecoilToPlayer stores the caller-supplied recoil parameter,
+        ; shifted right by one, to both $29 and this byte. Transition/dash
+        ; cleanup also writes 0xFF to both locations.
+        ; No normal player/sprite code reads this copy. It is functionally junk
+        ; in the recoil context and should not be used as free RAM because this
+        ; address overlaps PolyFaceProjectedPoints ($C0[0x09]).
 
     ; TODO: $C8-$CA Realistically could be considered work ram instead of
     ; having all these different labels but I'll leave them here for now so
     ; they can be Documented where they are used later.
+
+    ; $C8[0x02] - (Overworld)
+    .OWBombTileRowCount:
+        ; 16-bit loop counter initialized to 0x0003 while checking the three
+        ; Map16 rows affected by an overworld bomb.
 
     ; $C8[0x03] - (GFX)
     .GFXDecompPtrLow:
@@ -1419,10 +1604,36 @@ struct WRAM $7E0000
 
     ; $C8[0x01] - (File Select)
     .FileFairyCursorIndex:
-        ; (Bank 0x0C) Keeps track of what part of a menu you are in. For
-        ; example, on the select game screen this will take on values 0 - 4.
-        ; 0 - 2 for each save game, 3 & 4 are copy and erase game. You could
-        ; also say this is where the fairy cursor is. TODO: Document values
+        ; Context-dependent File Select menu-selection index. Usually selects
+        ; the fairy cursor position, but is also retained as the selected file 
+        ; index for later copy, erase, and name-entry actions.
+        ; PLAYER SELECT screen:
+        ;     0x00 - File 1.
+        ;     0x01 - File 2.
+        ;     0x02 - File 3.
+        ;     0x03 - COPY PLAYER.
+        ;     0x04 - ERASE PLAYER.
+        ;
+        ; Selecting 0x00-0x02:
+        ;     - Loads the selected existing file, if valid.
+        ;     - Enters name-entry mode for that file slot, if empty.
+        ; Copy File source-selection screen:
+        ;     0x00-0x02 - Source File 1-3. Only valid save files can be
+        ;                 selected.
+        ;     0x03      - EXIT
+        ; Copy File target-selection screen:
+        ;     0x00-0x01 - First or second available target-choice row. The
+        ;                 actual destination file slot is mapped through $CA.
+        ;     0x02      - EXIT
+        ; Copy File confirmation:
+        ;     0x00 - YES
+        ;     0x01 - NO
+        ; Erase File target-selection screen:
+        ;     0x00-0x02 - File 1-3. Only valid save files can be selected.
+        ;     0x03      - EXIT.
+        ; Erase File confirmation:
+        ;     0x00 - YES
+        ;     0x01 - NO
 
     ; $C8[0x02] - (Credits)
     .CreditsTimerLow:
@@ -1454,6 +1665,11 @@ struct WRAM $7E0000
     .CreditsTimerHigh: skip $01
         ; (Bank 0x0E) Used as a 16 bit timer used for stepping through the
         ; credits sequence. See CreditsTimerLow.
+
+    ; $CA[0x02] - (Overworld)
+    .OWBombMap16XOffset:
+        ; Map16-buffer base offset derived from the bomb's X position.
+        ; Added to each tested row's offset to form the $7E2000 Map16 index.
 
     ; $CA[0x03] - (GFX)
     .GFXDecompPtrHigh:
@@ -1573,6 +1789,12 @@ struct WRAM $7E0000
         ; No functional code references identified.
         ; Adjacent $D0 is used only by the title-logo sword flash color index.
 
+    ; Polyhedral rasterizer temporary state:
+    ; $E0-$F2 and $FA are reused by Bank 0x09 while scan-converting a face
+    ; into the polyhedral bitmap. This includes paired left/right edge
+    ; endpoints, fixed-point edge positions and increments, vertex-pair
+    ; indices, and a multi-group fill counter.
+
     ; BG positions/scroll registers.
     ; BG1:
     ;     Dungeon: Lower level objects
@@ -1655,15 +1877,11 @@ struct WRAM $7E0000
         ; The high byte of CollisionType.
 
     ; $EE[0x01] - (Dungeon, Player)
-    .PlayerDunLayer:
+    .PlayerDunLayer: skip $01
         ; What layer in dungeons the player is currently on. Used to determine
         ; draw, tile interactions, and collision calculations mostly.
         ; 0 Means you're on the upper level (BG2). 
         ; 1 Means you're on a lower level (BG1).
-
-    ; $EE[0x01] - (Polyhedral)
-    .Poly_Unknown_EE: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
 
     ; $EF[0x01] - (Dungeon)
     .DunTransitionProp: skip $01
@@ -1679,10 +1897,6 @@ struct WRAM $7E0000
         ; This address is cleared every movement frame in the underworld but
         ; it's also set by certain door tiles. The effects of the address don't
         ; occur until an dungeon to dungeon transition.
-
-    ; $EF[0x01] - (Polyhedral)
-    .Poly_Unknown_EF: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
 
     ; Joypad input:
     ; Joypad is the current state of the input.
@@ -1707,7 +1921,7 @@ struct WRAM $7E0000
     ; +-------+--------+------------+---------------+
 
     ; $F0[0x01] - (Input, NMI)
-    .Joypad1High:
+    .Joypad1High: skip $01
         ; Unfiltered Joypad 1 high Register SNES.JoyPad1DataHigh.
         ; Updated once per frame during NMI.
         ; BYsS udlr
@@ -1719,10 +1933,6 @@ struct WRAM $7E0000
         ; d - Down d-pad
         ; l - Left d-pad
         ; r - Right d-pad
-
-    ; $F0[0x02] - (Polyhedral)
-    .Poly_Unknown_F0: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
 
     ; $F1[0x01] - (Input, NMI)
     .Joypad2High: skip $01
@@ -1739,7 +1949,7 @@ struct WRAM $7E0000
         ; r - Right d-pad
 
     ; $F2[0x01] - (Input, NMI)
-    .Joypad1Low:
+    .Joypad1Low: skip $01
         ; Unfiltered Joypad 1 low Register SNES.JoyPad1DataLow.
         ; Updated once per frame during NMI.
         ; AXLR IIII
@@ -1748,10 +1958,6 @@ struct WRAM $7E0000
         ; L - Left shoulder button
         ; R - Right shoulder button
         ; I - ID for the controller type.
-
-    ; $F2[0x01] - (Polyhedral)
-    .Poly_Unknown_F2: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
 
     ; $F3[0x01] - (Input, NMI)
     .Joypad2Low: skip $01
@@ -1862,10 +2068,6 @@ struct WRAM $7E0000
         ; R - Right shoulder button
         ; I - ID for the controller type.
 
-    ; $FA[0x02] - (Polyhedral)
-    .Poly_Unknown_FA: skip $01
-        ; (Bank 0x09) Used in the Polyhedral code. TODO: Figure out exact use.
-
     ; $FB[0x01] - (Input, NMI)
     .Joypad2LastLow:
         ; Unfiltered Joypad 2 low Register SNES.JoyPad2DataLow from the previous
@@ -1975,7 +2177,7 @@ struct WRAM $7E0000
         ; entrances here.
 
     ; $0110[0x02] - (Dungeon)
-    .DunRoomIndexX3
+    .DunRoomIndexX3: skip $02
         ; In the context of loading dungeon rooms, contains the index of the
         ; room (see DunRoomIndex) multiplied by 3. Allows for indexing into
         ; 24bit pointer address tables. Is only used while loading dungeon
@@ -2369,7 +2571,7 @@ struct WRAM $7E0000
         ; 0x01 - Underworld
 
     ; $0137[0xC6] - 
-    .StackEnd: skip $C6
+    .StackEnd: skip $C8
         ; The end of the normal (Non-IRQ) stack.
 
     ; $01FF[0x01] - 
@@ -2734,7 +2936,7 @@ struct WRAM $7E0000
         ; The high byte of PlayerXCoordCache.
 
     ; $02DE[0x02] - (Player)
-    .PlayerYCoordCache: skip $02
+    .PlayerYCoordCache: skip $01
         ; Mirror of the player's Y coordinate which is used in a Bank 07 function
         ; Link_HandleDiagonalKickback.
 
@@ -3184,11 +3386,11 @@ struct WRAM $7E0000
         ; currently interacting with.
 
     ; $0334[0x02] - (Player)
-    .PlayerMaxSwimYAcc: skip $01
+    .PlayerMaxSwimYAcc: skip $02
         ; The max Y accelaration when swimming.
 
     ; $0336[0x02] - (Player)
-    .PlayerMaxSwimXAcc: skip $01
+    .PlayerMaxSwimXAcc: skip $02
         ; The max X accelaration when swimming.
 
     ; $0338[0x02] - (Player, High Junk)
@@ -3686,7 +3888,7 @@ struct WRAM $7E0000
         ; of the later vars.
 
     ; $03C2[0x02] - (Door, Ancilla)
-    .BombDoorDebrisCounter: : skip $02
+    .BombDoorDebrisCounter: skip $02
         ; A step counter used by the bomb door debris.
 
     ; $03C4[0x01] - (Ancilla)
@@ -3716,7 +3918,7 @@ struct WRAM $7E0000
         ; TODO: Confirm.
 
     ; $03D5[0x06] - (Ancilla, Bomb, Somaria)
-    .AncThrownOffEdge: skip $05
+    .AncThrownOffEdge: skip $06
         ; A flag when nonzero causes liftable ancillae such as bombs and somaria
         ; blocks to transition to BG1 (meaning they were thrown off an edge).
         ; Only intended to be used by the first 6 slots.
@@ -3855,7 +4057,7 @@ struct WRAM $7E0000
         ; d - Door
 
     ; $0402[0x01] - (Dungeon)
-    .OpenDoors
+    .OpenDoors:
         ; Doors opened (not necessarily unlocked) in a given room
         ; Not a very consistent reference.
         ; Definitely flags the TR eye door and some shutters
@@ -5106,19 +5308,19 @@ struct WRAM $7E0000
         ; The water gate HDMA top boundary. TODO: Confirm use.
 
     ; $0684[0x02] - (Dungeon, HDMA)
-    .WaterGateVSizeHDMA: : skip $02
+    .WaterGateVSizeHDMA: skip $02
         ; The vertical size for the water gate HDMA. TODO: Confirm use.
 
     ; $0686[0x02] - (Dungeon, HDMA)
-    .WaterGateHSizeHDMA: : skip $02
+    .WaterGateHSizeHDMA: skip $02
         ; The horizontal size for the water gate HDMA. TODO: Confirm use.
 
     ; $0688[0x02] - (Dungeon, HDMA)
-    .WaterGateMaxHSizeHDMA: : skip $02
+    .WaterGateMaxHSizeHDMA: skip $02
         ; The max horizontal size for the water gate HDMA. TODO: Confirm use.
 
     ; $068A[0x02] - (Dungeon, HDMA)
-    .WaterGateMaxVSizeHDMA: : skip $02
+    .WaterGateMaxVSizeHDMA: skip $02
         ; The max vertical size for the water gate HDMA. TODO: Confirm use.
 
     ; $068C[0x02] - (Dungeon, Door)
@@ -5243,14 +5445,14 @@ struct WRAM $7E0000
         ; to index $06A2 and $06A6. TODO: Update name.
 
     ; $06A2[0x04] - (Overworld, Warp, HDMA)
-    .WarpIndex06A4: skip $02
+    .WarpIndex06A4: skip $04
         ; Mirror warp HDMA related. Can be stored into $06AC under certain
         ; conditions. TODO: Update name.
         ; $06A2: Init: 0xFE00 Wave: 0xFF00
         ; $06A4: Init: 0x0200 Wave: 0x0100
 
     ; $06A6[0x04] - (Overworld, Warp, HDMA)
-    .WarpIndex06A6: skip $02
+    .WarpIndex06A6: skip $04
         ; Mirror HDMA related. Can be stored into $06AC under certain conditions.
         ; Only set once during mirror init. Could be a ROM table instead.
         ; TODO: Update name.
@@ -5363,7 +5565,7 @@ struct WRAM $7E0000
         ; array depends on $049C. TODO: Test if there is a max array size.
 
     ; $06EE[0x02] - (Junk)
-    .Junk_06EE: skip $02
+    .Junk_06EE: skip $0A
         ; Zeroed out once in bank 0x0E, seems to be junk but this overlaps with
         ; MergedLayerStairSlots. So this should not be used for hacking.
 
@@ -5599,8 +5801,8 @@ struct WRAM $7E0000
     .Junk_07CE: skip $02
         ; Zeroed out once in bank 0x0E.
 
-    ; $07F0[0x30] - (Free)
-    .Free_07D0: skip $30
+    ; $07F0[0x10] - (Free)
+    .Free_07F0: skip $10
         ; Free RAM.
 
     ; ===========================================================================
@@ -5869,7 +6071,7 @@ struct WRAM $7E0000
         ; 0x0F - 
 
     ; $0AB2[0x01] - (Palette, HUD)
-    .HUDPal: skip $02
+    .HUDPal: skip $01
         ; Used to to load a 32 color palette to BP-0 and BP-1. Used for the HUD.
         ; See Palette_HUD for more details.
         ; Valid values are: TODO: Document these values.
@@ -7548,7 +7750,7 @@ struct WRAM $7E0000
         ; (which usually holds the channel offset) is required.
 
     ; $0FA1[0x01] - (Main)
-    .RandomAccumulator: skip $02
+    .RandomAccumulator: skip $01
         ; An accumulator used in random number generation. Each time a random
         ; number is generated, the current low byte of the h count (ppu) plus
         ; the FrameCounter is added to this variable and then stored back to
@@ -7779,7 +7981,7 @@ struct WRAM $7E0000
         ; and if they should draw or not to prevent drawing with the wrong GFX.
 
     ; $0FC7[0x08] - (Sprite)
-    .PrizePackIndex: skip $08
+    .PrizePackIndex: skip $07
         ; There are 8 possible prize pools of 8 items each that a sprite can
         ; pick from (determined by SprSetting2) to drop an item upon death. Each
         ; time a sprite drops on item from the given pool, the corrisponding
@@ -7788,7 +7990,7 @@ struct WRAM $7E0000
         ; Sprite_DoTheDeath for more details.
 
     ; $0FCE[0x08] - (Free)
-    .Free_0FCE: skip $08
+    .Free_0FCE: skip $09
         ; Free RAM. This space was probably allotted for more prize packs, but
         ; it goes unused.
 
@@ -7997,7 +8199,7 @@ struct WRAM $7E0000
         ; f - If set, DMA source address is fixed. Otherwise it auto increments.
 
     ; $1006[0x02] - (Main, NMI, Tilemap)
-    .HandleStripes14Data: skip $02
+    .HandleStripes14Data: skip $FA
         ; For tilemap update transfers that use value 0x01 in
         ; BGTileMapUpdateFlag, this is the first word of data for the transfer.
 
