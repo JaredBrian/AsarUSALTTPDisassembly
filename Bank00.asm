@@ -1864,23 +1864,23 @@ NMI_DoUpdates:
     dw NMI_UploadBg3Text                     ; 0x02 - $8CE4
     dw NMI_UpdateScrollingOwMap              ; 0x03 - $8D13
     dw NMI_UploadSubscreenOverlay            ; 0x04 - $8D62
-    dw NMI_UpdateBG1Wall                     ; 0x05 - $8E09 Used in the moving wall code
-    dw NMI_DoNothing                         ; 0x06 - $8E4B Just and RTS ; $000C8A ZScream Custom Overworld: Replaced by ZS
-    dw NMI_LightWorldMode7Tilemap            ; 0x07 - $8E54 Transfers mode 7 tilemap
-    dw NMI_UpdateLeftBg2Tilemaps             ; 0x08 - $8EA9 Transfers 0x1000 bytes from $7F0000 to VRAM $0000
-    dw NMI_UpdateBgChrSlots_3_to_4           ; 0x09 - $8EE7 Transfers 0x1000 bytes from $7F0000 to VRAM $2C00
-    dw NMI_UpdateBgChrSlots_5_to_6           ; 0x0A - $8F16 Transfers 0x1000 bytes from $7F1000 to VRAM $3400
-    dw NMI_UpdateChrHalfSlot                 ; 0x0B - $8F45 Transfers 0x400 bytes from $7F1000 to a VRAM address set by $0116 (sets the high byte)
+    dw NMI_UpdateMovingWallTilemap           ; 0x05 - $8E09
+    dw NMI_DoNothing                         ; 0x06 - $8E4B ; $000C8A ZScream Custom Overworld: Replaced by ZS
+    dw NMI_LightWorldMode7Tilemap            ; 0x07 - $8E54
+    dw NMI_UploadTilemapLeftHalf             ; 0x08 - $8EA9
+    dw NMI_UpdateBgChrSlots_3_to_4           ; 0x09 - $8EE7
+    dw NMI_UpdateBgChrSlots_5_to_6           ; 0x0A - $8F16
+    dw NMI_UpdateChrHalfSlot                 ; 0x0B - $8F45
     dw NMI_UploadSubscreenOverlay_secondHalf ; 0x0C - $8D96
     dw NMI_UploadSubscreenOverlay_firstHalf  ; 0x0D - $8D7C
-    dw NMI_UpdateChr_Bg0                     ; 0x0E - $8F72 Transfers 0x1000 bytes from $7F0000 to VRAM $2000
-    dw NMI_UpdateChr_Bg1                     ; 0x0F - $8F79 Transfers 0x1000 bytes from $7F0000 to VRAM $2800
-    dw NMI_UpdateChr_Bg2                     ; 0x10 - $8F80 Transfers 0x1000 bytes from $7F0000 to VRAM $3000
-    dw NMI_UpdateChr_Bg3                     ; 0x11 - $8F87 Transfers 0x1000 bytes from $7F0000 to VRAM $3800
-    dw NMI_UpdateChr_Spr0                    ; 0x12 - $8F8E Transfers 0x1000 bytes from $7F0000 to VRAM $4400
-    dw NMI_UpdateChr_Spr2                    ; 0x13 - $8FBD Transfers 0x1000 bytes from $7F0000 to VRAM $5000
-    dw NMI_UpdateChr_Spr3                    ; 0x14 - $8FC4 Transfers 0x1000 bytes from $7F0000 to VRAM $5800
-    dw NMI_DarkWorldMode7Tilemap             ; 0x15 - $8FF3
+    dw NMI_UpdateChr_Bg0                     ; 0x0E - $8F72
+    dw NMI_UpdateChr_Bg1                     ; 0x0F - $8F79
+    dw NMI_UpdateChr_Bg2                     ; 0x10 - $8F80
+    dw NMI_UpdateChr_Bg3                     ; 0x11 - $8F87
+    dw NMI_UpdateChr_Spr0                    ; 0x12 - $8F8E
+    dw NMI_UpdateChr_Spr2                    ; 0x13 - $8FBD
+    dw NMI_UpdateChr_Spr3                    ; 0x14 - $8FC4
+    dw NMI_ApplyDarkWorldMode7Tilemap        ; 0x15 - $8FF3
     dw NMI_UpdateBg3ChrForDeathMode          ; 0x16 - $9038
     dw NMI_UpdateBarrierTileChr              ; 0x17 - $908B
     dw NMI_UpdateStarTiles                   ; 0x18 - $90B7
@@ -2163,7 +2163,7 @@ NMI_UploadSubscreenOverlay:
 ; ==============================================================================
 
 ; $000E09-$000E4A JUMP LOCATION
-NMI_UpdateBG1Wall:
+NMI_UpdateMovingWallTilemap:
 {
     REP #$20
     
@@ -2277,7 +2277,7 @@ NMI_LightWorldMode7Tilemap:
 
 ; Copies $7F0000[0x1000] to VRAM address $0000.
 ; $000EA9-$000EE6 JUMP LOCATION
-NMI_UpdateLeftBg2Tilemaps:
+NMI_UploadTilemapLeftHalf:
 {
     ; VRAM address increments after writing to $2119.
     LDA.b #$80 : STA.w SNES.VRAMAddrIncrementVal
@@ -2555,7 +2555,7 @@ NMI_UpdateChr_Spr3:
 ; ==============================================================================
 
 ; $000FF3-$001037 JUMP LOCATION
-NMI_DarkWorldMode7Tilemap:
+NMI_ApplyDarkWorldMode7Tilemap:
 {
     ; Increment VRAM address on writes to $2118.
     STZ.w SNES.VRAMAddrIncrementVal

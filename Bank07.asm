@@ -1096,7 +1096,8 @@ InitiateDesertCutscene:
 ; $03867B-$038688 JUMP LOCATION
 LinkState_ReadingDesertTablet:
 {
-    DEC.b $3C : LDA.b $3C : BNE .waitForSpinAttack
+    DEC.b $3C
+    LDA.b $3C : BNE .waitForSpinAttack
         LDA.b #$00 : STA.b $5D
         
         JSR.w Link_PerformDesertPrayer
@@ -6733,8 +6734,7 @@ Link_PerformDesertPrayer:
     
     LDA.b #$01 : STA.w $0FC1
     LDA.b #$16 : STA.w $030B
-    
-    STZ.w $030A
+                 STZ.w $030A
     
     LDA.b #$02 : STA.w $0308
     
@@ -15151,34 +15151,48 @@ SubVelocityValues:
 {
     db $18 ; 0x00 - Walking on ground
     db $10 ; 0x01 - Walking diagonally
-    db $0A ; 0x02 - Walking on stairs
-    db $18 ; 0x03 - Walking on stairs diagonally, but it's impossible to reach
-    db $10 ; 0x04 - Soft slipping
-    db $08 ; 0x05 - Soft slipping diagonally
-    db $08 ; 0x06 - Entering underworld/hard slipping
-    db $04 ; 0x07 - Hard slipping diagonally
-    db $0C ; 0x08 - Pushing statue
-    db $10 ; 0x09 - Pushing statue diagonally
-    db $09 ; 0x0A - Intraroom stairs
-    db $19 ; 0x0B - TODO: ???
-    db $14 ; 0x0C - Walking with sword out/carrying/sloshing
-    db $0D ; 0x0D - Walking with sword out/carrying/sloshing diagonally
-    db $10 ; 0x0E - Sword out/carry sloshing
-    db $08 ; 0x0F - Sword out/carry sloshing diagonally
-    db $40 ; 0x10 - Dashing
-    db $2A ; 0x11 - Dashing diagonally
-    db $10 ; 0x12 - Pushing block
-    db $08 ; 0x13 - Pushing block diagonally
-    db $04 ; 0x14 - Pulling statue/walking to triforce
-    db $02 ; 0x15 - Pulling statue diagonally
-    db $30 ; 0x16 - Slosh dashing
-    db $18 ; 0x17 - Slosh dashing diagonally
-    db $20 ; 0x18 - Dashing on ice
-    db $15 ; 0x19 - Dashing on ice diagonally
-    db $F0 ; 0x1A - TODO: ???
-    db $00 ; 0x1B - TODO: ???
-    db $F0 ; 0x1C - TODO: ???
-    db $01 ; 0x1D - TODO: ???
+
+    db $0A ; 0x02 - Normal stair movement.
+    db $18 ; 0x03 - Diagonal normal-stair counterpart, unreachable in vanilla.
+
+    db $10 ; 0x04 - Pit-edge / partial pit-fall movement.
+    db $08 ; 0x05 - Diagonal pit-edge movement.
+
+    db $08 ; 0x06 - Forced movement toward the detected pit-fall direction.
+    db $04 ; 0x07 - Diagonal forced pit-entry movement.
+
+    db $0C ; 0x08 - Pushing movable statue/object.
+    db $10 ; 0x09 - Diagonal movable-statue/object pushing.
+
+    db $09 ; 0x0A - Special staircase/transition movement.
+    db $19 ; 0x0B - Intended diagonal counterpart to 0x0A, unreachable in vanilla.
+
+    db $14 ; 0x0C - Reduced action movement: sword/action, carrying, or terrain-
+           ;        adjusted sloshing movement.
+    db $0D ; 0x0D - Diagonal reduced action movement.
+
+    db $10 ; 0x0E - Terrain-adjusted action movement when $0351 is nonzero.
+    db $08 ; 0x0F - Diagonal terrain-adjusted action movement.
+
+    db $40 ; 0x10 - Normal Pegasus dash.
+    db $2A ; 0x11 - Diagonal Pegasus dash.
+
+    db $10 ; 0x12 - Pushing Somaria block
+    db $08 ; 0x13 - Diagonal pushing Somaria block.
+
+    db $04 ; 0x14 - Pulling/dragging statue or scripted walk toward Triforce.
+    db $02 ; 0x15 - Diagonal pull/drag movement.
+
+    db $30 ; 0x16 - Terrain-adjusted/sloshing Pegasus dash.
+    db $18 ; 0x17 - Diagonal terrain-adjusted/sloshing dash.
+
+    db $20 ; 0x18 - Dash while sliding on ice.
+    db $15 ; 0x19 - Diagonal dash while sliding on ice.
+
+    db $F0 ; 0x1A - UNUSED:
+    db $00 ; 0x1B - UNUSED:
+    db $F0 ; 0x1C - UNUSED:
+    db $01 ; 0x1D - UNUSED:
 }
 
 ; ==============================================================================
