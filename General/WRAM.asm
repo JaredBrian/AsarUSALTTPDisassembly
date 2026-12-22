@@ -297,14 +297,20 @@ struct WRAM $7E0000
 
     ; $19[0x01] - (GFX, Main, NMI)
     .VRAMIncrementalUpload: skip $01
-        ; When nonzero, will trigger a transfer from $7FXXXX to VRAM
-        ; address $YY00
-        ; XXXX is specified by variable IncrementalUploadBufferLow
-        ; YY   is specified by this variable
-        ; Seems to be used primarily for updating a strip of tilemap
-        ; data, as it can only trigger a transfer of 0x200 bytes. That would
-        ; suggest that it's designed to upload tilemap changes piecemeal over
-        ; several consecutive frames.
+        ; Used to gradually upload 0x2000 bytes of prepared transition CHR/GFX
+        ; across multiple frames during overworld transitions, dungeon warps,
+        ; falling-floor transitions, and mosaic transitions.
+        ; When nonzero, NMI performs one 0x0200-byte DMA transfer:
+        ;   Source:      $7F:[IncrementalUploadBuffer]
+        ;   Destination: VRAM word address 0xXX00, where XX is this value.
+        ;                Equivalently, VRAM byte address 0xXX00 * 2.
+        ;
+        ; Vanilla Graphics_IncrementalVRAMUpload uses VRAMIncrementalUploadStep
+        ; to schedule up to 16 consecutive 0x0200-byte chunks:
+        ;   $7F0000 -> VRAM byte address 0xA000
+        ;   $7F0200 -> VRAM byte address 0xA200
+        ;   ...
+        ;   $7F1E00 -> VRAM byte address 0xBE00
 
     ; $1A[0x01] - (Main)
     .FrameCounter: skip $01
@@ -489,9 +495,16 @@ struct WRAM $7E0000
         ; Same as PlayerYVelocity except it's for X coordinates.
 
     ; $32[0x02] - (Player)
-    .PlayerCliffHoppingY:
-        ; Seems to be used in some subsection of Bank 07 that handles hopping
-        ; off cliffs in relation to the player's Y coordinate.
+    .PlayerLedgeHopSearchCoord:
+        ; Temporary 16-bit coordinate used while finding a valid landing
+        ; location for a ledge hop. Depending on the hop routine, the pair
+        ; is subsequently reused as the travel distance from the original
+        ; coordinate to the selected landing location. That distance indexes
+        ; tables for recoil velocity, Z velocity, hop duration, or
+        ; landing-position adjustment.
+        ; Initially saves Link's coordinate on the axis being searched:
+        ;   - PlayerYCoord during north/south and vertical landing checks
+        ;   - PlayerXCoord during horizontal landing checks
 
     ; $32[0x01] - (Attract)
     .AttractMiscTimer: skip $01
@@ -956,21 +969,20 @@ struct WRAM $7E0000
         ; tells the sequence to move from the first subsequence to the 
         ; second. Yeah, narrow usage.
 
-    ; $62[0x02] - (Dungeon)
-    .DoorHFlag: skip $01
-        ; Seems like it's used in conjunction with doors. I think this causes
-        ; the behavior where walking in a doorway path causes the player's
-        ; orthogonal movement to translate to movement along the path
-        ; of the doorway. Example: Player walks up a door, but doesn't hit
-        ; the scroll point yet. They hit left or right, and they continue to
-        ; move, but not in the left or right directions. Rather, the movement
-        ; is reinterpreted in either the up or down direction, probably
-        ; depending upon the direction the player was already traveling in.
+    ; $62[0x01] - (Dungeon, Player, Tile Attribute)
+    .DunDoorHFlag:
+        ; Used by dungeon collision and slope handling to prevent the player
+        ; from moving vertically when in a horizontal door and vice versa.
+        ; TileBehavior_Door and TileBehavior_ShutterDoor set this from the
+        ; detected door tile behavior:
+        ;     0x00 - Vertical door, prevent horizontal movement / Nothing
+        ;     0x02 - Horizontal door, prevent vertical movement
 
-        ; According to Kan:
-        ; Seems to only act as a flag for horizontal doors.
-        ; .... ..h.
-        ;   h - on horizontal door tile
+    ; $62[0x01] - (Attract)
+    .AttractDramagahnimSpellDelay: skip $01
+        ; Countdown initialized to 0x70 during the maiden-warp attract scene.
+        ; Decremented during the Agahnim spell sequence; expiration advances the
+        ; sequence to its ready/spell state.
 
     ; $63[0x01] - (Attract)
     .AttractAgahSpell: skip $01
@@ -979,8 +991,21 @@ struct WRAM $7E0000
 
     ; $64[0x02] - (Player, OAM)
     .PlayerOAMPriority: skip $01
-        ; Used to ORA in OAM priority, but only high byte seems used for that.
-        ; 0x1000 if PlayerDunLayer = 1, 0x2000 if PlayerDunLayer = 0.
+        ; 16-bit OMA priority contribution ORAed into Link's generated OAM
+        ; tile/property words. The low byte at $64 is zero. The high byte at
+        ; $65 supplies the SNES OAM priority bits in the OAM attribute byte,
+        ; allowing Link and related player OAM components to draw at the
+        ; correct depth relative to dungeon layers.
+        ;
+        ; Selected from LinkOAM_ObjectPriority using PlayerDunLayer ($EE):
+        ; 0x00 - Normal upper/BG2-side player layer. Uses OBJ priority 2
+        ; 0x01 - Normal lower/BG1-side player layer. Uses OBJ priority 1
+        ; 0x02 - Special high-priority player layer. Uses OBJ priority 3,
+        ;        primarily set during overworld ledge hops and also during the 
+        ;        Triforce Room sequence.
+        ; 0x03 - Special spiral-staircase transition layer. Uses OBJ priority 2,
+        ;        but also denotes the temporary screen/layer arrangement used 
+        ;        while Link traverses certain spiral staircases.
 
     ; $64[0x02] - (Attract)
     .AttractTextTimer: skip $02
@@ -1032,15 +1057,15 @@ struct WRAM $7E0000
 
     ; $6B[0x01] - (Player)
     .PlayerDWallDir: skip $01
-        ;         ..hv udlr
-        ;   0x15  ...1 .1.1  ◣ down
-        ;   0x16  ...1 .11.  ◢ down
-        ;   0x19  ...1 1..1  ◤ up
-        ;   0x1A  ...1 1.1.  ◥ up
-        ;   0x25  ..1. .1.1  ◥ right
-        ;   0x26  ..1. .11.  ◤ left
-        ;   0x29  ..1. 1..1  ◢ right
-        ;   0x2A  ..1. 1.1.  ◣ left
+        ;       ..hv udlr
+        ; 0x15  ...1 .1.1  ◣ down
+        ; 0x16  ...1 .11.  ◢ down
+        ; 0x19  ...1 1..1  ◤ up
+        ; 0x1A  ...1 1.1.  ◥ up
+        ; 0x25  ..1. .1.1  ◥ right
+        ; 0x26  ..1. .11.  ◤ left
+        ; 0x29  ..1. 1..1  ◢ right
+        ; 0x2A  ..1. 1.1.  ◣ left
         ; h - Moving horizontally
         ; v - Moving vertically
         ; u - Change of direction into the slope has an up vector
@@ -1085,12 +1110,16 @@ struct WRAM $7E0000
         ; When object, such as the player, interact with certain tile types, 
         ; the index of that tile gets stored here.
 
-    ; $78[0x01] - (Player)
+    ; $78[0x01] - (Player, Camera)
     .PlayerJumpScroll: skip $01
-        ; Seems to flag non-north hops in the overworld. Messes with camera
-        ; scroll. Kept in sync with NOHURT.
-        ; From MoN but I can find no evidence of:
-        ; Possibly used in the context of chests.
+        ; Camera target adjustment flag for selected ledge-hop trajectories.
+        ; When nonzero and PlayerZCoord is 0xFFFF, dungeon and overworld
+        ; camera logic uses PlayerYCoord + 0x000C as its vertical target
+        ; instead of the normal PlayerYCoord + 0x000B. This shifts the
+        ; grounded camera target down by one pixel.
+        ; Set to 0x01 for southward, horizontal, down-diagonal, and special
+        ; mountain/corner ledge hops. Not set by the normal north-facing
+        ; ledge hop.
 
     ; $79[0x01] - (Player)
     .SpinAttackTimer: skip $01
@@ -1188,10 +1217,21 @@ struct WRAM $7E0000
         ;        overworld conditions, including the Evil Swamp / Misery Mire
         ;        area beforeits relevant event state changes.
 
-    ; $8D[0x01] - 
-    .StepAnimationTimer: skip $01
-        ; Seems to be some kind of step counter for drawing ripples and thick
-        ; grass around the player sprite (see Bank 0x0D).
+    ; $8D[0x01] - (Player, OAM)
+    .PlayerFootObjectFrameOffset: skip $01
+        ; A temporary frame offset used by PlayerOam_DrawFootObject while 
+        ; drawing the player's shallow-water ripple or tall-grass foot
+        ; OAM tiles.
+        ; Normal values:
+        ;   0x00 - First frame
+        ;   0x04 - Second frame
+        ;   0x08 - Third frame
+        ;
+        ; For water ripples, derived from PlayerShadowAnimationStep:
+        ;     FootObjectFrameOffset = $0355 * 4.
+        ; For tall grass, derived from PlayerAnimationStep, reduced
+        ; modulo 3:
+        ;     FootObjectFrameOffset = ($2E % 3) * 4.
 
     ; $8E[0x02] - (Free)
     .Free_8E: skip $02
@@ -1217,7 +1257,7 @@ struct WRAM $7E0000
         ; h - Horizontal flip
         ; o - Priority
         ; p - Palette
-
+        ;
         ; NOTE: There is a 9th X bit found in the 2nd OAM table. 
         ; With all 9 bits, the X coordinate can range from -256 to 255
         ; ($100-$FF). $100 = -256, -1 = $1FF, etc.
@@ -1232,7 +1272,7 @@ struct WRAM $7E0000
         ; .... ..sx
         ; x - The X coordinate's 9th bit.
         ; s - OAM size: 0 - small size, 1 - large size)
-
+        ;
         ; NOTE: The OAM size CAN change depending on the setting put into
         ; SNES.OAMSizeAndDataDes. Only the first 6 options were intended to be
         ; used. Tthe last 2 are rectangular shaped and behave oddly with
@@ -1332,7 +1372,7 @@ struct WRAM $7E0000
         ; Used as a byte offset into the horizontal camera-bound pairs:
         ;   0x00 - Small-region bounds: west $0608, east $060C.
         ;   0x02 - Large-region bounds: west $060A, east $060E.
-
+        ;
         ; This is also initialized to $02 during overworld setup, but does not 
         ; affect ordinary overworld camera behavior.
 
@@ -1400,6 +1440,7 @@ struct WRAM $7E0000
         ; projected face vertices:
         ;   ((x1 - x0) * (y2 - y1))
         ; - ((x2 - x1) * (y1 - y0))
+        ;
         ; Equivalent to cross(point1 - point0, point2 - point0). The caller
         ; immediately tests the signed/zero result as a face-winding test:
         ;   Positive - Draw the face normally with its foreground shade.
@@ -1617,20 +1658,25 @@ struct WRAM $7E0000
         ; Selecting 0x00-0x02:
         ;     - Loads the selected existing file, if valid.
         ;     - Enters name-entry mode for that file slot, if empty.
+        ;
         ; Copy File source-selection screen:
         ;     0x00-0x02 - Source File 1-3. Only valid save files can be
         ;                 selected.
         ;     0x03      - EXIT
+        ;
         ; Copy File target-selection screen:
         ;     0x00-0x01 - First or second available target-choice row. The
         ;                 actual destination file slot is mapped through $CA.
         ;     0x02      - EXIT
+        ;
         ; Copy File confirmation:
         ;     0x00 - YES
         ;     0x01 - NO
+        ;
         ; Erase File target-selection screen:
         ;     0x00-0x02 - File 1-3. Only valid save files can be selected.
         ;     0x03      - EXIT.
+        ;
         ; Erase File confirmation:
         ;     0x00 - YES
         ;     0x01 - NO
@@ -2131,21 +2177,77 @@ struct WRAM $7E0000
     .Free_0106: skip $01
         ; Free RAM
 
-    ; $0107[0x01] - (Player, GFX)
+    ; $0107[0x01] - (Player, GFX, OAM)
     .SwordChrIndex: skip $01
         ; An index that controls the graphics that need to be loaded for the
-        ; player's sword during NMI. The Chr is stored into $0AC0.
-        ; TODO: Document the valid values.
+        ; player's sword during NMI. Selects one of 8 dynamic sword CHR 
+        ; cache configurations.
+        ;   $0AC0 = LinkOAM_SwordAddresses[SwordChrIndex]
+        ;   $0AC2 = $0AC0 + 0x0180
+        ;
+        ; NMI then uploads 0x40 bytes from each selected source address. Each
+        ; source is 2 4bpp tile8 CHRs for a total of 4 tile8. The active Player 
+        ; OAM layout determines how the cached tiles are arranged, flipped, and
+        ; displayed.
+        ;     0x00 - $7E9000 and $7E9180
+        ;     0x02 - $7E9020 and $7E91A0
+        ;     0x04 - $7E9060 and $7E91E0
+        ;     0x06 - $7E91E0 and $7E9360
+        ;     0x08 - $7E90A0 and $7E9220
+        ;     0x0A - $7E90C0 and $7E9240
+        ;     0x0C - $7E9100 and $7E9280
+        ;     0x0E - $7E9140 and $7E92C0
+        ; TODO: Check what each of these sets corrisponds to.
+        ;
+        ; The 0x06 configuration notably uses $7E9360, in the dynamic shield-GFX
+        ; region.
+        ; Also reused by the uncle leaving the house cutscene draw code.
 
-    ; $0108[0x01] - (Player, GFX)
+    ; $0108[0x01] - (Player, GFX, OAM)
     .SheildChrIndex: skip $01
         ; An index that controls the graphics that need to be loaded for the
-        ; player's shield during NMI. The Chr is stored into $0AC4.
+        ; player's shield during NMI. Selects one of 3 dynamic shield CHR 
+        ; cache configurations.
+        ;   $0AC4 = LinkOAM_ShieldAddresses[SheildChrIndex]
+        ;   $0AC6 = $0AC4 + 0x00C0
+        ;
+        ; NMI then uploads 0x40 bytes from each selected source address. Each
+        ; source is 2 4bpp tile8 CHRs for a total of 4 tile8. The active Player 
+        ; OAM layout determines how the cached tiles are arranged, flipped, and
+        ; displayed.
+        ;     0x00 - $7E9300 and $7E93C0 Shield facing down
+        ;     0x02 - $7E9340 and $7E9400 Shield facing up
+        ;     0x04 - $7E9380 and $7E9440 Shield facing to the side
+        ;
+        ; Also reused by the uncle leaving the house cutscene draw code.
 
-    ; $0109[0x01] - (Player, GFX)
+    ; $0109[0x01] - (Player, GFX, OAM)
     .ItemChrIndex: skip $01
         ; An index that controls the graphics that need to be loaded for the
-        ; player's shield during NMI. The Chr is stored into $0AC8.
+        ; player's active using item. Selects one of 0x80 dynamic item 
+        ; CHR cache configurations.
+        ;   $0AC8 = DynamicOAM_LinkItemAddresses[ItemChrIndex] item-cache
+        ;           primary source.
+        ;   $0ACA = $0AC8 + a group-dependent secondary-source offset at
+        ;           DynamicOAM_LinkItemAddresses_offsets.
+        ;
+        ; NMI then uploads 0x40 bytes from each selected source address. Each
+        ; source supplies 2 4bpp tile8 for a total of 4 tile8. The active Player 
+        ; OAM layout determines how the cached tiles are arranged, flipped, and
+        ; displayed.
+        ;   0x00-0x02, 0x04-0x06 - Rod
+        ;   0x08-0x0A, 0x0C-0x0E - Hammer
+        ;   0x10-0x12            - Bow
+        ;   0x18-0x19            - Hookshot-tip
+        ;   0x20-0x26            - Bug-catching-net
+        ;   0x28-0x2C            - Cane
+        ;   0x30                 - Book of Mudora
+        ;   0x40-0x41            - Shovel
+        ;
+        ; 0x42 is written by an unused function PlayerOam_UnusedWeaponSettings.
+        ; Other table positions not listed above are not selected by normal 
+        ; active player-item OAM code. Many route to $7E9480 as a fallback 
+        ; blank tile source.
 
     ; $010A[0x01] - (Dungeon)
     .DeathLoad: skip $01
@@ -2185,10 +2287,19 @@ struct WRAM $7E0000
 
     ; $0112[0x01] - (Dungeon, Item)
     .MedallionScene: skip $01
-        ; Apparently a flag indicating medallions  are falling.
+        ; Apparently a flag indicating medallions are falling.
         ; Stops the Menu from being dropped down too. It seems to work as
         ; a flag for any general extended animation that is currently in
         ; progress. Is also set during a blast wall opening scene.
+
+    ; $0112[0x01] - (Dungeon, Overworld, Item, Ancilla)
+    .SpellOrBlastWallBusy: skip $01
+        ; While nonzero, normal dungeon and overworld play skip the Start
+        ; item menu, map, and Select save menu checks.
+        ; In dungeons, lit torch countdowns are also suspended.
+        ; Set when an Ether, Bombos, or Quake effect spawns or when a
+        ; dungeon blast wall starts opening. Also set at the start of Bombos
+        ; reception, before its demonstration effect spawns.
 
     ; $0113[0x01] - (Free)
     .Free_0113: skip $01
@@ -2206,16 +2317,11 @@ struct WRAM $7E0000
         ; The index for high bytes of VRAM tile map uploads. Also used as the
         ; high byte for VRAM addresses for various other uploads.
 
-    ; $0118[0x01] - (NMI)
-    .IncrementalUploadBufferLow: skip $01
+    ; $0118[0x02] - (NMI)
+    .IncrementalUploadBuffer: skip $02
         ; Local portion of an address used to transfer data from $7FXXXX to
-        ; VRAM whenever variable VRAMIncrementalUpload is nonzero. This is
-        ; always set to 0x00.
-
-    ; $0119[0x01] - (NMI)
-    .IncrementalUploadBufferHigh: skip $01
-        ; Local portion of an address used to transfer data from $7FXXXX to
-        ; VRAM whenever variable VRAMIncrementalUpload is nonzero.
+        ; VRAM whenever variable VRAMIncrementalUpload is nonzero. The high
+        ; byte is always 0.
 
     ; $011A[0x02] - (Main)
     .BGHShake: skip $02
@@ -4158,7 +4264,7 @@ struct WRAM $7E0000
     .VRAMIncrementalUploadStep: skip $01
         ; Index used during screen transitions to gradually, over the
         ; course of several frames, transmit data to VRAM.
-        ; See variables VRAMIncrementalUpload and IncrementalUploadBufferLow
+        ; See variables VRAMIncrementalUpload and IncrementalUploadBuffer
 
     ; $0413[0x01] - (Free)
     .Free_0413: skip $01
@@ -8682,29 +8788,28 @@ struct WRAM $7E0000
     ; $7E6000[0x3000] - Scratch space where decompressed data is stored temporarily
 
     ; $7E9000[0x2E00] - Buffer for an assortment of tiles that need to change appearance
-
-        ; ; $7E9000[0x300] - 24 Sword tiles
-        ; ; $7E9300[0x180] - 12 Shield tiles
-        ; ; $7E9480[0x1C0] - 14 Ice / Fire Rod tiles
-        ; ; $7E9640[0x1C0] - 14 Hammer tiles
-        ; ; $7E9800[0xC0]  - 6 Bow tiles
-        ; ; $7E98C0[0x100] - 8 Shovel tiles
-        ; ; $7E99C0[0x100] - 8 Tiles (Sleep 'Z's, Musical notes, two unknown tiles)
-        ; ; $7E9AC0[0x100] - 8 Hookshot tiles
-        ; ; $7E9BC0[0x380] - 28 Bug Net tiles
-        ; ; $7E9F40[0x1C0] - 14 Cane tiles (Byrna and Somaria)
-        ; ; $7EA100[0x80]  - 4 Book of Mudora tiles
-        ; ; $7EA180[0x300] - 24 unused tiles (Free RAM)
-        ; ; $7EA480[0x200] - 16 Push Block tiles
-        ; ; $7EA680[0x400] - Animated BG tiles for step 0
-        ; ; $7EAA80[0x400] - Animated BG tiles for step 1
-        ; ; $7EAE80[0x400] - Animated BG tiles for step 2
-        ; ; $7EB280[0xC0]  - Sprite tiles for rupee animation (3 steps)
-        ; ; $7EB340[0x200] - Tiles for the steps that animate the barrier tiles going up and down
-        ; ; $7EB540[0x400] - Sprite tiles for bird and thief's chest
-        ; ; $7EB940[0x400] - Tagalong graphics, room for 8 16x16 sprites (32 8x8 tiles)
-        ; ; $7EBD40[0x80]  - Sprite tiles for receive item (4 8x8 tiles)
-        ; ; $7EBDC0[0x40]  - Star tiles (part of animated tiles, consists of 2 8x8 tiles)
+        ; $7E9000[0x300] - 24 Sword tiles
+        ; $7E9300[0x180] - 12 Shield tiles
+        ; $7E9480[0x1C0] - 14 Ice / Fire Rod tiles
+        ; $7E9640[0x1C0] - 14 Hammer tiles
+        ; $7E9800[0xC0]  - 6 Bow tiles
+        ; $7E98C0[0x100] - 8 Shovel tiles
+        ; $7E99C0[0x100] - 8 Tiles (Sleep 'Z's, Musical notes, two unknown tiles)
+        ; $7E9AC0[0x100] - 8 Hookshot tiles
+        ; $7E9BC0[0x380] - 28 Bug Net tiles
+        ; $7E9F40[0x1C0] - 14 Cane tiles (Byrna and Somaria)
+        ; $7EA100[0x80]  - 4 Book of Mudora tiles
+        ; $7EA180[0x300] - 24 unused tiles (Free RAM)
+        ; $7EA480[0x200] - 16 Push Block tiles
+        ; $7EA680[0x400] - Animated BG tiles for step 0
+        ; $7EAA80[0x400] - Animated BG tiles for step 1
+        ; $7EAE80[0x400] - Animated BG tiles for step 2
+        ; $7EB280[0xC0]  - Sprite tiles for rupee animation (3 steps)
+        ; $7EB340[0x200] - Tiles for the steps that animate the barrier tiles going up and down
+        ; $7EB540[0x400] - Sprite tiles for bird and thief's chest
+        ; $7EB940[0x400] - Tagalong graphics, room for 8 16x16 sprites (32 8x8 tiles)
+        ; $7EBD40[0x80]  - Sprite tiles for receive item (4 8x8 tiles)
+        ; $7EBDC0[0x40]  - Star tiles (part of animated tiles, consists of 2 8x8 tiles)
 
     ; $7EBE00[0x200] - possibly Free RAM
 
