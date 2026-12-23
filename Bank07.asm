@@ -169,9 +169,9 @@ Link_ControlHandler:
             STZ.w $0373
             
             ; Is the boomerang effect going on?
-            LDA.w $0C4A : CMP.b #$05 : BEQ .delta
+            LDA.w $0C4A : CMP.b #$05 : BNE .delta
                 ; Are we being electrocuted?
-                LDA.w $0300 : BEQ .delta
+                LDA.w $0300 : BNE .delta
                     ; Is there any delay left in the electrocution step?
                     LDA.b $3D : BEQ .delta
                         ; Kill that boomerang effect.
@@ -398,7 +398,7 @@ LinkState_Default:
 
         .BRANCH_MU
 
-        BRL .BRANCH_$38711
+        BRL Link_HandleRecoilAndTimer
 
     .BRANCH_KAPPA
 
@@ -419,7 +419,7 @@ LinkState_Default:
 
                 LDA.w $0301 : BNE .BRANCH_OMICRON
                     LDA.w $037A : BNE .BRANCH_OMICRON
-                        LDA.b $3C : CMP.b #$09 : BCC .BRANCH_RHO
+                        LDA.b $3C : CMP.b #$09 : BCS .BRANCH_RHO
                             LDA.b $3A : AND.b #$20 : BNE .BRANCH_RHO
                                 LDA.b $3A : AND.b #$80 : BEQ .BRANCH_RHO
 
@@ -695,7 +695,7 @@ LinkState_Bunny:
         .BRANCH_DELTA
         
         LDA.b $46 : BEQ .BRANCH_THETA
-            BRL LinkState_Bunny ; Permabunny mode.
+            BRL Link_HandleRecoilAndTimer
         
         .BRANCH_THETA
         
@@ -742,7 +742,7 @@ LinkState_Bunny:
             STZ.b $2A
             STZ.b $2B
             STZ.b $6B
-            STZ.b $4B
+            STZ.b $48
             
             LDX.b #$20 : STX.w $0371
             
@@ -840,13 +840,13 @@ LinkState_HoldingBigRock:
         
         .BRANCH_DELTA
         
-        BRL .BRANCH_$38711
+        BRL Link_HandleRecoilAndTimer
     
     .BRANCH_GAMMA
     
     JSR.w Link_HandleAPress
     
-    LDA.b $50 : AND.b #$0F : BNE .BRANCH_EPSILON
+    LDA.b $F0 : AND.b #$0F : BNE .BRANCH_EPSILON
         STA.b $30 : STA.b $31
         STA.b $67 : STA.b $26
         
@@ -907,7 +907,7 @@ Player_InitiateFirstEtherSpell:
 
 ; ==============================================================================
 
-; $038570-$03858D JUMP LOCATION
+; $038570-$0385E4 JUMP LOCATION
 Player_EtherSpell:
 {
     STZ.b $4D
@@ -1015,29 +1015,30 @@ Player_BombosSpell:
     REP #$20
     
     DEC.b $3C
-    LDA.b $3C : BMI .BRANCH_ALPHA  BEQ .BRANCH_BETA
-        CMP.w #$00A0 : BEQ .BRANCH_GAMMA
-            CMP.w #$00DF : BEQ .BRANCH_DELTA
+    LDA.b $3C : BMI .BRANCH_ALPHA
+        BEQ .BRANCH_BETA
+            CMP.w #$00A0 : BEQ .BRANCH_GAMMA
+                CMP.w #$00DF : BEQ .BRANCH_DELTA
+                    SEP #$20
+                    
+                    RTS
+                
+                .BRANCH_DELTA
+                
                 SEP #$20
                 
+                LDA.b #$01 : STA.w $03EF
+                
                 RTS
-            
-            .BRANCH_DELTA
-            
-            SEP #$20
-            
-            LDA.b #$01 : STA.w $03EF
-            
-            RTS
-            
-            .BRANCH_ALPHA
-            
-            SEP #$20
-            
-            STZ.b $3C
-            STZ.b $3D
-            
-            RTS
+                
+                .BRANCH_ALPHA
+                
+                SEP #$20
+                
+                STZ.b $3C
+                STZ.b $3D
+                
+                RTS
     
     .BRANCH_BETA
     
@@ -1176,8 +1177,7 @@ LinkState_Recoil:
                 LDY.b #$00
                 JSL.l AddTransitionSplash
                 
-                ; OPTIMIZ: 0 length branch.
-                BRL .BRANCH_BETA
+                BRL Link_HandleRecoilAndTimer_BRANCH_BETA
 
             .BRANCH_BETA
 
@@ -1355,10 +1355,9 @@ Link_HandleRecoilAndTimer:
             STZ.b $28
 
         .BRANCH_DIBETA
-            ; Loop.
-        LDA.b $67 : AND.b #$0C : BNE .BRANCH_DIBETA
-        
-        STZ.b $27
+
+        LDA.b $67 : AND.b #$0C : BNE .BRANCH_DIALPHA
+            STZ.b $27
 
     .BRANCH_DIALPHA
 
@@ -1490,11 +1489,10 @@ LinkState_OnIce:
         
         ; GO TO RECOIL MODE (Revision really recoil mode or just jumping?).
         BRL LinkState_Recoil
-        
-        LDY.b #$00
 
         .BRANCH_NU
-
+        
+        LDY.b #$00
         JSR.w TileDetect_MainHandler
         
         LDA.w $035B : AND.b #$01 : BEQ .BRANCH_XI
@@ -1529,12 +1527,13 @@ Link_HandleChangeInZVelocity:
     .preset
 
     LDA.b $29 : BPL .apply_z_speed_change
-        LDA.b $24 : BEQ .BRANCH_GAMMA  BPL .apply_z_speed_change
-            LDA.b #$FF : STA.b $24
-                         STA.b $25
-                         STA.b $29
-            
-            BRA .BRANCH_GAMMA
+        LDA.b $24 : BEQ .BRANCH_GAMMA
+            BPL .apply_z_speed_change
+                LDA.b #$FF : STA.b $24
+                            STA.b $25
+                            STA.b $29
+                
+                BRA .BRANCH_GAMMA
     
     ; $038946 ALTERNATE ENTRY POINT
     .apply_z_speed_change
@@ -1636,6 +1635,8 @@ LinkState_HoppingSouthOW:
     
     LDA.w $0364 : SEC : SBC.b $24 : STA.b $30
     
+    .BRANCH_THETA
+
     LDA.b $29   : STA.w $0362
     LDA.w $02C7 : STA.w $0363
     LDA.b $24   : STA.w $0364
@@ -1649,7 +1650,7 @@ LinkState_HandlingJump:
 {
     ; OPTIMIZE: You don't need to load this value twice.
     LDA.w $0362 : STA.b $29
-    LDA.w $0362 : STA.w $02C7
+    LDA.w $0363 : STA.w $02C7
     LDA.w $0364 : STA.b $24
     
     LDA.b #$02 : STA.b $00
@@ -1664,7 +1665,7 @@ LinkState_HandlingJump:
     .alpha
     
     CMP.b #$A0 : BCS .gamma
-        LDA.b #$A0 : STA.b $A9
+        LDA.b #$A0 : STA.b $29
     
     .gamma
     
@@ -1757,7 +1758,6 @@ LinkState_HandlingJump:
 
 ; $038AC9-$038AD0 DATA
 Pool_LinkHop_FindTileToLandOnSouth:
-Pool_Link_HoppingHorizontally_FindTile_Vertical:
 {
     ; $038AC9
     .offset_x
@@ -1832,10 +1832,10 @@ LinkHop_FindTileToLandOnSouth:
     
     LDA.b #$01 : STA.b $46
     
-    LDA.b $24 : CMP.b #$F0 : BCC .BRANCH_DELTA
+    LDA.b $24 : CMP.b #$F0 : BCC .BRANCH_DELTA2
         LDA.b #$00
     
-    .BRANCH_DELTA
+    .BRANCH_DELTA2
     
     STA.b $00
     STZ.b $01
@@ -1895,7 +1895,7 @@ Link_HoppingHorizontally_FindTile_Vertical:
     
     REP #$20
     
-    LDA.w Pool_Link_HoppingHorizontally_FindTile_Vertical_offset_x, Y
+    LDA.w Pool_LinkHop_FindTileToLandOnSouth_offset_x, Y
     CLC : ADC.b $20 : STA.b $20
     
     SEP #$20
@@ -1940,7 +1940,7 @@ Link_HoppingHorizontally_FindTile_Vertical:
     
     REP #$20
     
-    LDA.w Pool_Link_HoppingHorizontally_FindTile_Vertical_offset_y, X
+    LDA.w Pool_LinkHop_FindTileToLandOnSouth_offset_y, Y
     CLC : ADC.b $20 : STA.b $20
     
     SEP #$20
@@ -2066,7 +2066,7 @@ LinkState_0F:
             CLC : ADC.w Pool_LinkState_0F_offset_z, X : STA.w $0364
                                                         STA.b $24
             
-            TXA : ASL TAX
+            TXA : ASL : TAX
             
             REP #$20
             
@@ -2180,7 +2180,7 @@ Link_HoppingHorizontally_FindTile_Horizontal:
     LDA.w Pool_Link_HoppingHorizontally_FindTile_Horizontal_offset_x_c, Y
     CLC : ADC.b $22 : STA.b $22
     
-    LDA.b $32 : SEC : SBC.b $22 : BPL .BRANCH_DELTAs
+    LDA.b $32 : SEC : SBC.b $22 : BPL .BRANCH_DELTA
         EOR.w #$FFFF : INC
 
     .BRANCH_DELTA
@@ -2210,7 +2210,7 @@ Link_HoppingHorizontally_FindTile_Horizontal:
 ; $038DC6-$038DFC JUMP LOCATION
 LinkState_HoppingDiagonallyUpOW:
 {
-    STZ.w $0315
+    STZ.w $0351
     
     LDA.b #$02 : STA.b $00
     
@@ -2231,8 +2231,11 @@ LinkState_HoppingDiagonallyUpOW:
         STZ.b $4D
 
         LDA.b #$FF : STA.b $29
-        STA.b $24 : STA.b $25
-        STA.b $46 : STA.b $50
+                     STA.b $24
+                     STA.b $25
+
+        STZ.b $46
+        STZ.b $50
 
     .exit
 
@@ -2339,13 +2342,8 @@ LinkHop_FindLandingSpotDiagonallyDown:
     .check_next
 
         LDY.b #$00
-        
-        LDA.b $28
-        
-        ; TODO: Broken op code? can a BMI be by itself?
-        BMI 
-        
-        LDY.b #$02
+        LDA.b $28 : BMI .BRANCH_ALPHA
+            LDY.b #$02
 
         .BRANCH_ALPHA
 
@@ -2356,7 +2354,7 @@ LinkHop_FindLandingSpotDiagonallyDown:
         LDA.w Pool_LinkHop_FindLandingSpotDiagonallyDown_offset_x, Y
         CLC : ADC.b $22 : STA.b $22
         
-        LDA.b $66 : AND.w #$00FF : ASL TAY
+        LDA.b $66 : AND.w #$00FF : ASL : TAY
         LDA.w Pool_LinkHop_FindLandingSpotDiagonallyDown_offset_y, Y
         CLC : ADC.b $20 : STA.b $20
         
@@ -2374,7 +2372,7 @@ LinkHop_FindLandingSpotDiagonallyDown:
     LDA.w $0341 : AND.b $72 : BEQ .BRANCH_GAMMA
         LDA.b #$01 : STA.w $0345
         
-        LDA.b #$02 : STA.b $45
+        LDA.b #$02 : STA.b $4D
         
         LDA.w $0026 : STA.w $0340
         
@@ -2916,7 +2914,7 @@ RepelDash:
     
     .no_dash_bounce
     
-    BRL .return
+    BRL LinkApplyTileRebound_return
     
     .dash_hasnt_just_begun
     
@@ -3038,10 +3036,8 @@ Flag67WithDirections:
     LDY.b #$02
     
     LDA.b $28 : BEQ Flag67WithDirections_flag_one_return
-        BMI .flag_one
+        BMI Flag67WithDirections_flag_one
             LDY.b #$03
-        
-        .flag_one
 
         ; Bleeds into the next function.
 }
@@ -3098,65 +3094,65 @@ LinkState_Pits:
         
         .BRANCH_DELTA
         
-                ; Check if any directional buttons are being pressed on the
-                ; Joypad.
-                LDA.b $F0 : AND.b #$0F : BEQ .BRANCH_BETA
-                    AND.b $67 : BNE .BRANCH_BETA
-                        JSR.w Player_HaltDashAttack
+        ; Check if any directional buttons are being pressed on the
+        ; Joypad.
+        LDA.b $F0 : AND.b #$0F : BEQ .BRANCH_BETA
+            AND.b $67 : BNE .BRANCH_BETA
+                JSR.w Player_HaltDashAttack
             
-            .BRANCH_GAMMA
+    .BRANCH_GAMMA
             
-            LDA.b $4D : CMP.b #$01 : BEQ .BRANCH_BETA
-                LDA.b $F0 : AND.b #$0F : STA.b $67
+    LDA.b $4D : CMP.b #$01 : BEQ .BRANCH_BETA
+        LDA.b $F0 : AND.b #$0F : STA.b $67
             
-            .BRANCH_BETA
+    .BRANCH_BETA
             
-            LDY.b #$04
+    LDY.b #$04
             
-            JSR.w TileDetect_MainHandler
-    LDA.b $59 : AND.b #$01 : BNE .BRANCH_DELTA
-    
-    LDA.w $0372 : BEQ .BRANCH_EPSILON
-        BRL LinkState_Dashing
-    
-    .BRANCH_EPSILON
-    
-    STZ.b $5E
-    
-    JSR.w Player_HaltDashAttack
-    
-    LDA.b $3A : AND.b #$80 : BNE .BRANCH_ZETA
-        LDA.b $50 : AND.b #$FE : STA.b $50
-    
-    .BRANCH_ZETA
-    
-    STZ.b $5B
-    
-    LDY.b #$00
-    
-    LDA.w $02E0 : BEQ .BRANCH_THETA
-        LDY.b #$17
+    JSR.w TileDetect_MainHandler
+
+    LDA.b $59 : AND.b #$01 : BNE .BRANCH_DELTA2
+        LDA.w $0372 : BEQ .BRANCH_EPSILON
+            BRL LinkState_Dashing
         
-        LDA.l $7EF357 : BEQ .BRANCH_THETA
-            LDY.b #$1C
+        .BRANCH_EPSILON
+        
+        STZ.b $5E
+        
+        JSR.w Player_HaltDashAttack
+        
+        LDA.b $3A : AND.b #$80 : BNE .BRANCH_ZETA
+            LDA.b $50 : AND.b #$FE : STA.b $50
+        
+        .BRANCH_ZETA
+        
+        STZ.b $5B
+        
+        LDY.b #$00
+        
+        LDA.w $02E0 : BEQ .BRANCH_THETA
+            LDY.b #$17
+            
+            LDA.l $7EF357 : BEQ .BRANCH_THETA
+                LDY.b #$1C
+        
+        .BRANCH_THETA
+        
+        STY.b $5D
+        
+        CPY.b #$17 : BEQ .BRANCH_IOTA
+        CPY.b #$1C : BEQ .BRANCH_KAPPA
+            BRL LinkState_Default ; NORMAL MODE
+        
+        .BRANCH_IOTA
+        
+        BRL LinkState_Bunny ; PERMABUNNY MODE
+        
+        .BRANCH_KAPPA ; TEMP BUNNY MODE
+        
+        BRL LinkState_TemporaryBunny ; TEMPBUNNY MODE
     
-    .BRANCH_THETA
-    
-    STY.b $5D
-    
-    CPY.b #$17 : BEQ .BRANCH_IOTA
-    CPY.b #$1C : BEQ .BRANCH_KAPPA
-        BRL LinkState_Default ; NORMAL MODE
-    
-    .BRANCH_IOTA
-    
-    BRL LinkState_Bunny ; PERMABUNNY MODE
-    
-    .BRANCH_KAPPA ; TEMP BUNNY MODE
-    
-    BRL LinkState_TemporaryBunny ; TEMPBUNNY MODE
-    
-    .BRANCH_DELTA
+    .BRANCH_DELTA2
 
     ; Bleeds into the next function.
 }
@@ -3651,7 +3647,7 @@ LinkState_Swimming:
             LDA.b $F4 : ORA.b $00 : AND.b #$C0 : BEQ .BRANCH_THETA
                 STA.w $034F
                 
-                LDA.b $25
+                LDA.b #$25
                 JSR.w Player_DoSFX2
                 
                 LDA.b #$01 : STA.w $032A
@@ -3750,7 +3746,7 @@ Link_FlagMaxAccels:
             LDA.w $033C, X : BEQ .BRANCH_BETA
                 STA.w $0334, X
                 
-                LDA.w #$0001 : STA.w $032B
+                LDA.w #$0001 : STA.w $032B, X
             
             .BRANCH_BETA
         DEX : DEX : BPL .BRANCH_GAMMA
@@ -3818,7 +3814,7 @@ Link_SetMomentum:
         LDY.w #$0000
         
         LDA.b $00 : AND.b $02 : BEQ .BRANCH_ALPHA
-            AND.b #$04 : BNE .BRANCH_BETA
+            AND.b $04 : BNE .BRANCH_BETA
                 LDY.w #$0001
             
             .BRANCH_BETA
@@ -3938,7 +3934,7 @@ Player_ResetSwimCollision:
 
 ; ==============================================================================
 
-; $079896-$0398A7 DATA
+; $039896-$0398A7 DATA
 Link_HandleSwimAccels_max_speeds:
 {
     dw $0080, $00A0, $00C0, $00E0
@@ -4016,7 +4012,8 @@ Link_SetTheMaxAccel:
                             STZ.w $032F, X
                             
                             LDA.w $033C, X : CMP.w MaxSwimAcceleration : BCC .BRANCH_DELTA
-                                CMP.w $0334, X : BEQ .BRANCH_GAMMA  BCC .BRANCH_DELTA
+                                CMP.w $0334, X : BEQ .BRANCH_GAMMA 
+                                    BCC .BRANCH_DELTA
                         
                         .BRANCH_GAMMA
                         
@@ -4358,7 +4355,7 @@ Link_HandleYItem_modules:
 Link_HandleYItem:
 {
     LDA.b $3C : BEQ .BRANCH_ALPHA
-        CMP.b #$09 : BCC .Player_Sword_exit
+        CMP.b #$09 : BCC Player_Sword_exit
     
     .BRANCH_ALPHA
     
@@ -4380,7 +4377,7 @@ Link_HandleYItem:
     
     .BRANCH_GAMMA
     
-    LDY.w $0304 : CMP.w $0303 : BEQ .BRANCH_EPSILON
+    LDY.w $0304 : CPY.w $0303 : BEQ .BRANCH_EPSILON
         LDA.w $0304 : CMP.b #$08 : BNE .BRANCH_ZETA
             ; Does Link have the flute?
             LDA.l $7EF34C : AND.b #$02 : BEQ .BRANCH_ZETA
@@ -4423,14 +4420,14 @@ Link_HandleYItem:
 ; $039B92-$039BA1 JUMP TABLE
 Link_HandleAPress_modules:
 {
-    dw Link_APress_NothingA       ; 0x00 - $AAA1 RTS, basically
-    dw Link_APress_LiftCarryThrow ; 0x01 - $B1CA Pick up a pot / bush / bomb / etc
-    dw Link_APress_NothingB       ; 0x02 - $B2ED
-    dw Link_APress_PullObject     ; 0x03 - $B322 Grabbing wall... prep?
-    dw Link_Read_return           ; 0x04 - $B527 Reading.... prep?
-    dw Link_Chest                 ; 0x05 - $B574 The chest is already open
-    dw Link_APress_StatueDrag     ; 0x06 - $B389
-    dw Link_APress_RupeePull      ; 0x07 - $B40C
+    dw Link_PerformDesertPrayer_return   ; 0x00 - $AAA1 RTS, basically
+    dw Link_APress_LiftCarryThrow        ; 0x01 - $B1CA Pick up a pot / bush / bomb / etc
+    dw Link_PerformDash_return           ; 0x02 - $B2ED
+    dw Link_APress_PullObject            ; 0x03 - $B322 Grabbing wall... prep?
+    dw Link_Read_return                  ; 0x04 - $B527
+    dw Link_Chest_return                 ; 0x05 - $B5BF
+    dw Link_APress_StatueDrag            ; 0x06 - $B389
+    dw Link_PerformRupeePull_notFacingUp ; 0x07 - $B40C
 }
 
 ; $039BA2-$039BA9 DATA
@@ -4459,7 +4456,7 @@ Link_HandleAPress:
             LDA.w $0379 : BNE .cantDoAnyAction
                 ; How long has the B - button been pressed? (Less than 9
                 ; frames?).
-                LDA.b $3C : CMP.b #$09 : BCC .swordWontInterfere
+                LDA.b $3C : CMP.b #$09 : BCS .swordWontInterfere
                     ; Is the B button been released this frame?
                     LDA.b $3A : AND.b #$80 : BEQ .swordWontInterfere
     
@@ -4608,10 +4605,10 @@ HandleSwordSFXAndBeam:
         ; Check if we have a sword that can shoot the beam.
         LDA.l $7EF359 : INC : AND.b #$FE : BEQ .cantShootBeam
             LDA.l $7EF359 : CMP.b #$02 : BCC .cantShootBeam
+                ; Master Sword or better.
+                LDX.b #$04
+
                 .nextSlot
-                
-                    ; Master Sword or better.
-                    LDX.b #$04
                     
                     ; Is the cane of byrna being used?
                     LDA.w $0C4A, X : CMP.b #$31 : BEQ .cantShootBeam
@@ -4723,7 +4720,7 @@ Link_CheckForSwordSwing:
                        CMP.b #$FF : BEQ .BRANCH_THETA
                         LDY.b #$04
                         LDA.b #$26
-                        JSL.l AddLinksSleepZs
+                        JSL.l AddSwordSwingSparkles
                     
                     .BRANCH_THETA
                     
@@ -4793,7 +4790,7 @@ Link_ResetSwordAndItemUsage:
         ; $039D9F ALTERNATE ENTRY POINT
         .holding_b
 
-        BIT.b $48 : BNE .BRANCH_BETA
+        BIT.b $48 : BMI .BRANCH_BETA
             LDA.b $48 : AND.b #$09 : BNE .BRANCH_GAMMA
 
         .BRANCH_BETA
@@ -4820,7 +4817,7 @@ Link_ResetSwordAndItemUsage:
                     JSL.l AddWallTapSpark
                     
                     LDA.b $48 : AND.b #$08 : BNE .BRANCH_MUNU
-                        LDA.b $05
+                        LDA.b #$05
                         JSR.w Player_DoSFX2
                         
                         BRA .BRANCH_XI
@@ -4972,8 +4969,8 @@ LinkItem_Rod:
 {
     BIT.b $3A : BVS .yButtonHeld
         ; Can't use while standing in doorway.
-        LDA.b $6C : BNE CalculateSwordHitbox_quick_return
-            JSR.w Link_CheckNewY_ButtonPress : BCC CalculateSwordHitbox_quick_return
+        LDA.b $6C : BNE CalculateSwordHitbox_return
+            JSR.w Link_CheckNewY_ButtonPress : BCC CalculateSwordHitbox_return
                 LDX.b #$00
                 JSR.w LinkItem_EvaluateMagicCost : BCC .insufficient_mp
                     ; This is a debug variable, but apparently in addition to
@@ -5081,7 +5078,7 @@ LinkItem_Hammer:
     LDA.w $0301 : AND.b #$10 : BNE .BRANCH_ALPHA
         BIT.b $3A : BVS .BRANCH_BETA
             LDA.b $6C : BNE .BRANCH_ALPHA
-                JSR.w Link_CheckNewY_ButtonPress : BCS .BRANCH_GAMMA
+                JSR.w Link_CheckNewY_ButtonPress_skipExtraChecks : BCS .BRANCH_GAMMA  
     
     .BRANCH_ALPHA
     
@@ -5119,7 +5116,7 @@ LinkItem_Hammer:
             
             LDY.b #$00
             LDA.b #$16
-            JSR.w AddHitStars
+            JSL.l AddHitStars
             
             PLX
             
@@ -5381,7 +5378,7 @@ LinkItem_Bottle:
             
             .BRANCH_THETA
             
-            LDA.b $02 : STA.l $7EF35C, X
+            LDA.b #$02 : STA.l $7EF35C, X
             
             STZ.w $0301
             
@@ -6070,7 +6067,7 @@ LinkState_UsingBombos:
             
             LDY.b #$00
             LDA.b #$19
-            JSR.w AddBombosSpell
+            JSL.l AddBombosSpell
             
             STZ.b $4D
             STZ.w $0046
@@ -6218,8 +6215,8 @@ LinkState_UsingQuake:
         
         .BRANCH_IOTA
         
-        LDA.w Pool_LinkState_UsingQuake_anim_timer, X : STA.b $3D
-        LDA.w Pool_LinkState_UsingQuake_anim_step, X  : STA.w $031C
+        LDA.w LinkItem_Quake_anim_timer, X : STA.b $3D
+        LDA.w LinkItem_Quake_anim_step, X  : STA.w $031C
         
         LDA.w $0324 : BNE .BRANCH_DELTA
         CPX.b #$0B  : BNE .BRANCH_DELTA
@@ -6244,7 +6241,7 @@ LinkState_UsingQuake:
 Link_ActivateSpinAttack:
 {
     LDY.b #$00 : TYX
-    LDA.b $2A
+    LDA.b #$2A
     JSL.l AddSpinAttackStartSparkle
 
     ; Bleeds into the next function.
@@ -6263,7 +6260,7 @@ Link_AnimateVictorySpin:
     LDA.w Pool_SpinAttack_anim_timer_a : STA.b $3D
     
     LDA.w Pool_SpinAttack_anim_step, X : STA.w $031C
-                                         STA.w $031D, X
+                                         STZ.w $031D
     
     ; Trigger the spin attack motion.
     LDA.b #$90 : STA.b $3C
@@ -6750,6 +6747,9 @@ Link_PerformDesertPrayer:
     LDA.b #$11 : STA.w $012D
     
     LDA.b #$F2 : STA.w $012C ; Halve the normal music's volume.
+
+    ; $03AAA1 ALTERNATE ETNRY POINT
+    .return
     
     RTS
 }
@@ -7596,7 +7596,7 @@ LinkItem_Net:
                 
                 LDA.b #$03 : STA.b $3D
                 
-                STZ.w $030D, X
+                STZ.w $030D
                 
                 LDA.b #$10 : STA.w $037A
                 
@@ -7649,6 +7649,9 @@ Link_CheckNewY_ButtonPress:
     BIT.b $3A : BVS .noNewInput
         ; Flag to see if Link is recoiling from damage or other stuff.
         LDA.b $46 : BNE .noNewInput
+            ; $03B07B ALTERNATE ENTRY POINT
+            .skipExtraChecks
+
             ; Check joypad readings for new input during this frame.
             LDA.b $F4 : AND.b #$40 : BEQ .noNewInput
                 TSB.b $3A
@@ -7701,7 +7704,7 @@ LinkItem_MagicCosts:
     db $04, $02, $02
     
     ; Unused?
-    ; $03B08C
+    ; $03B09C
     db $08, $04, $02
     
     ; Cane of Byrna
@@ -7729,7 +7732,7 @@ LinkItem_EvaluateMagicCost:
     STX.b $02
     
     ; Load an index into the table below.
-    LDA.w LinkItem_MagicCost_cost_offset, X : CLC : ADC.l $7EF37B : TAX
+    LDA.w LinkItem_MagicCosts_cost_offset, X : CLC : ADC.l $7EF37B : TAX
     
     ; This tells us how much magic to deplete.
     LDA.w LinkItem_MagicCosts_cost, X : STA.b $00
@@ -7784,8 +7787,8 @@ LinkItem_ReturnUnusedMagic:
 {
     PHB : PHK : PLB
     
-    LDA LinkItem_MagicCostBaseIndices, X : CLC : ADC.l $7EF37B : TAX
-    LDA LinkItem_MagicCosts, X : STA.b $00
+    LDA.w LinkItem_MagicCosts_cost_offset, X : CLC : ADC.l $7EF37B : TAX
+    LDA.w LinkItem_MagicCosts_cost, X : STA.b $00
     
     LDA.l $7EF36E : CLC : ADC.b $00 : STA.l $7EF36E
     
@@ -7866,7 +7869,7 @@ Link_Lift:
         
         .noOpenSpriteSlots
         
-        BRL Link_APress_LiftCarryThrow
+        BRL Link_APress_LiftCarryThrow_return
         
         .tile_attribute_match
         
@@ -8190,9 +8193,7 @@ Link_APress_PullObject:
     .BRANCH_BETA
     
     DEC.w $030B : BPL .BRANCH_DELTA
-        LDA.w $030D
-        
-        INX : CPX.b #$07 : BNE .BRANCH_GAMMA
+        LDX.w $030D : INX : CPX.b #$07 : BNE .BRANCH_GAMMA
             LDX.b #$01
         
         .BRANCH_GAMMA
@@ -8219,7 +8220,7 @@ Link_APress_PullObject:
 
 ; ==============================================================================
 
-; $03B373-$03B388 JUMP LOCATION
+; $03B371-$03B388 JUMP LOCATION
 Link_MovableStatue:
 {
     LDA.b #$02 : STA.w $0376
@@ -8646,6 +8647,43 @@ Link_HandleToss:
     RTS
 }
 
+; UNUSED:
+; $03B609-$03B64A LOCAL JUMP LOCATION
+UNUSED_Link_CheckRAndBInput:
+{
+    LDA.b $F2 : AND.b #$10 : BNE .checkB
+        STZ.b $3B
+
+    .checkB
+    
+    BIT.b $F0 : BMI .checkActionFlags
+        LDA.b $3A : AND.b #$DF : STA.b $3A
+
+    .checkActionFlags
+
+    LDA.b $3B : AND.b #$10 : STA.b $00
+    LDA.b $3A : AND.b #$A0 : ORA.b $00 : AND.b #$B0
+    CMP.b #$30 : BEQ .failure
+        CMP.b #$90 : BEQ .failure
+            LDA.b $F2 : AND.b #$10 : BEQ .failure
+                STA.b $00
+
+                LDA.b $F0 : AND.b #$80 : BEQ .failure
+                    LSR : LSR : STA.b $3A
+
+                    LDA.b $00 : TSB.b $3B
+
+                    SEC
+                    
+                    RTS
+
+    .failure
+
+    CLC
+    
+    RTS
+}
+
 ; $03B64B-$03B64E
 StoppedFlags:
 {
@@ -8902,7 +8940,7 @@ Link_HandleCardinalCollision:
                 BEQ .BRANCH_GAMMA
                     LDA.b $30 : STA.b $00
                     
-                    ADC.w $0310 : STA.b $30
+                    CLC : ADC.w $0310 : STA.b $30
                     
                     LDA.b $31         : STA.b $01
                     CLC : ADC.w $0312 : STA.b $31
@@ -8919,7 +8957,7 @@ Link_HandleCardinalCollision:
                         
                         LDA.b $00 : BNE .BRANCH_DELTA
                             LDA.b $01 : BEQ .BRANCH_GAMMA
-                                LDA.w $0301 : BPL .BRANCH_DELTA
+                                LDA.w $0310 : BPL .BRANCH_DELTA
         
         .BRANCH_GAMMA
         
@@ -9022,9 +9060,7 @@ Link_HandleCardinalCollision:
         
     .BRANCH_PI
     
-    ; Two LDA's in a row?
-    LDA.b #$02
-    
+    LDY.b #$02
     LDA.b $22 : SEC : SBC.b $3F : STA.b $31
     BEQ .BRANCH_SIGMA
         BMI .BRANCH_TAU
@@ -9470,7 +9506,7 @@ StartMovementCollisionChecks_Vertical:
 
             .BRANCH_LAMBDA2
 
-            LDA.b $01 : STA.w $0345
+            LDA.b #$01 : STA.w $0345
             
             LDA.b $26 : STA.w $0340
             
@@ -9497,7 +9533,7 @@ StartMovementCollisionChecks_Vertical:
     LDA.w $0343 : AND.b #$02 : BEQ .BRANCH_MU2
         LDA.w $0345 : BEQ .BRANCH_MU2
             LDA.b $4D : BEQ .BRANCH_NU2
-                LDA.b #$06 : STA.b $0E
+                LDA.b #$07 : STA.b $0E
         
     BRA .BRANCH_MU2
 
@@ -9523,9 +9559,9 @@ StartMovementCollisionChecks_Vertical:
 
     LDA.b #$01 : STA.w $037B
 
-    .BRANCH_MU2
-
     JSR.w Link_HopInOrOutOfWater_Vertical
+
+    .BRANCH_MU2
     
     LDA.b $58 : AND.b #$07 : CMP.b #$07 : BNE .BRANCH_OMICRON2
         LDA.b $46 : BEQ .BRANCH_PI2
@@ -9665,7 +9701,7 @@ StartMovementCollisionChecks_Vertical:
                                 
                                 LDY.b $66 : TYA
                                 ASL : STA.w $05F8, X
-                                      STA.w $0478
+                                      STA.w $0474
                                 
                                 LDA.w $05F0, X
                                 
@@ -9680,9 +9716,9 @@ StartMovementCollisionChecks_Vertical:
 
                         REP #$20
 
-                    .BRANCH_DOD
+                        PLY : PLA
 
-                    PLY : PLA
+                    .BRANCH_DOD
                 DEY : BPL .BRANCH_SIN
                 
                 SEP #$20
@@ -9714,14 +9750,15 @@ StartMovementCollisionChecks_Vertical:
 
     LDA.b $0E : AND.b #$02 : BNE .BRANCH_KESRA
         LDA.b $0E : AND.b #$05 : CMP.b #$05 : BNE .BRANCH_DUMMA
+            .BRANCH_KESRA
 
-    .BRANCH_KESRA
+            LDA.b $0E : PHA
+            JSR.w Link_BonkAndSmash
+            JSR.w RepelDash
+            
+            PLA : STA.b $0E
 
-    LDA.b $0E : PHA
-    JSR.w Link_BonkAndSmash
-    JSR.w RepelDash
-    
-    PLA : STA.b $0E
+    .BRANCH_DUMMA
     
     LDA.b #$01 : STA.w $0302
     
@@ -10033,7 +10070,7 @@ Link_HandleEnteringWater_Vertical:
                 JSR.w Player_HaltDashAttack
                 
                 STZ.b $48
-                STZ.b $4E
+                STZ.b $5E
                 
                 BRL Link_FindValidLandingTile_North
 
@@ -10525,9 +10562,8 @@ Link_HopInOrOutOfWater_Vertical:
     .BRANCH_ALPHA
     
     LDX.b $1D
-    
     LDA.w $047A : BEQ .BRANCH_BETA
-        LDY.b #$00
+        LDX.b #$00
     
     .BRANCH_BETA
     
@@ -10604,7 +10640,7 @@ Link_FindValidLandingTile_North:
         
         SEP #$20
         
-        LDA.b $66 : ASL TAY
+        LDA.b $66 : ASL : TAY
         JSR.w TileDetect_Movement_Vertical
     LDA.w $0343 : ORA.w $035B : ORA.w $0357 : ORA.w $0341
     AND.b #$07 : CMP.b #$07 : BNE .BRANCH_ALPHA
@@ -10821,7 +10857,7 @@ StartMovementCollisionChecks_Horizontal:
             LDA.b $0F : AND.b #$07 : BEQ .BRANCH_NU
                 LDY.b #$02
                 
-                LDA.b $31 : BCC .BRANCH_XI
+                LDA.b $31 : BMI .BRANCH_XI
                     LDY.b #$03
 
                 .BRANCH_XI
@@ -10952,8 +10988,8 @@ StartMovementCollisionChecks_Horizontal:
 
         STY.w $03F3
 
-        ; $03C64D LONG BRANCH LOCATION
         ; TODO: Confirm this.
+        ; $03C64D LONG BRANCH LOCATION
 
         BRA .BRANCH_SIN
 
@@ -11184,7 +11220,7 @@ StartMovementCollisionChecks_Horizontal:
 HandlePushingBonkingSnaps_Horizontal:
 {
     LDA.b $0E : AND.b #$07 : BNE .BRANCH_KAPPA2
-        BRL .BRANCH_PI2
+        BRL .noSolidTile
 
     .BRANCH_KAPPA2
 
@@ -11229,7 +11265,7 @@ HandlePushingBonkingSnaps_Horizontal:
             AND.b #$04 : BEQ .BRANCH_SIGMA2
                 LDY.b #$01
                 
-                LDA.b $31 : BCC .BRANCH_TAU2
+                LDA.b $31 : BMI .BRANCH_TAU2
                     EOR.b #$FF : INC
 
                 .BRANCH_TAU2
@@ -11299,6 +11335,8 @@ HandlePushingBonkingSnaps_Horizontal:
             TYA : TSB.b $48
             
             BRA .BRANCH_ALPHA3
+
+            .noSolidTile
             
             LDA.b $EE : BNE .BRANCH_GAMMA3
                 LDA.b $48 : AND.b #$F6 : STA.b $48
@@ -11345,7 +11383,7 @@ StartMovementCollisionChecks_Horizontal_HandleOutdoors:
     .BRANCH_BETA
 
     LDA.w $0366 : AND.b #$02 : BEQ .BRANCH_DELTA
-        LDA.w $036A : ASL : STA.w $0369
+        LDA.w $036A : LSR : STA.w $0369
         
         BRA .BRANCH_EPSILON
 
@@ -11970,7 +12008,7 @@ Link_HandleDiagonalKickback:
                     
                     .BRANCH_IOTA
                     
-                    TYA : EOR.b #$FF : INC TAY
+                    TYA : EOR.b #$FF : INC : TAY
                     LDA.w DiagonalKickback_left, Y
                     
                     .BRANCH_KAPPA
@@ -12296,7 +12334,7 @@ TileDetect_FromMirrorBonk:
     
     LDA.b $04 : STA.b $02
     
-    LDA.w #$0004 : STA.b $02
+    LDA.w #$0004 : STA.b $0A
     
     JSR.w TileDetect_Execute
     
@@ -12510,7 +12548,7 @@ TileDetect_MainHandler:
             
             .BRANCH_RHO
             
-            BRL .BRANCH_GAMMA
+            BRL .BRANCH_ALEPH
         
         .BRANCH_OMICRON
         
@@ -12530,7 +12568,7 @@ TileDetect_MainHandler:
         
         .BRANCH_ZETA
         
-        LDA.w $0359 : AND.b #$01 : BEQ .BRANCH_LAMBDA
+        LDA.w $0359 : AND.b #$01 : BEQ .checkShallowWater
             LDA.b #$01 : STA.w $0351
             
             LDA.b $1B : BNE .BRANCH_IOTA
@@ -12566,6 +12604,8 @@ TileDetect_MainHandler:
         .BRANCH_TAU
         
         BRL .BRANCH_KAPPA
+
+        .checkShallowWater
         
         LDA.b $1B : BNE .BRANCH_ALEPH
             LDA.w $0345 : BNE .BRANCH_ALEPH
@@ -12762,7 +12802,7 @@ PushBlock_AttemptToPushTheBlock:
     
     TYA : ASL #3 : STA.b $0A
     
-    LDA.b $66 : ASL CLC : ADC.b $0A : TAY
+    LDA.b $66 : ASL : CLC : ADC.b $0A : TAY
     
     LDA.b $00 : STA.b $08
     LDA.b $02 : STA.b $04
@@ -12947,7 +12987,8 @@ Link_HandleLiftables:
         
         .checkIfLiftingObject
         
-        LDA.w $036A : LSR.w $0368 : TAY
+        LDA.w $036A : LSR : STA.w $0368
+                            TAY
         
         .check_lift_strength
         
@@ -13076,7 +13117,7 @@ HandleNudging:
     
     JSR.w TileDetect_Execute
     
-    SEP #$10
+    SEP #$30
     
     PLA : STA.b $00
     
@@ -13216,11 +13257,21 @@ Hookshot_CheckSingleLayerTileCollision:
     REP #$20
     
     LDA.b $73 : TAY
-    LDA.b $04 : CLC : ADC .xy_offsets_first+0, Y : AND.b $EC : STA.b $00
-    LDA.b $04 : CLC : ADC .xy_offsets_first+2, Y : AND.b $EC : STA.b $04
+    LDA.b $04
+    CLC : ADC.w Pool_Hookshot_CheckTileCollision_xy_offsets_first+$00, Y
+    AND.b $EC : STA.b $00
+
+    LDA.b $04
+    CLC : ADC.w Pool_Hookshot_CheckTileCollision_xy_offsets_first+$02, Y
+    AND.b $EC : STA.b $04
     
-    LDA.b $08 : CLC : ADC .xy_offsets_second+0, Y : AND.b $EC : LSR #3 : STA.b $02
-    LDA.b $08 : CLC : ADC .xy_offsets_second+2, Y : AND.b $EC : LSR #3 : STA.b $08
+    LDA.b $08
+    CLC : ADC.w Pool_Hookshot_CheckTileCollision_xy_offsets_second+$00, Y
+    AND.b $EC : LSR #3 : STA.b $02
+
+    LDA.b $08
+    CLC : ADC.w Pool_Hookshot_CheckTileCollision_xy_offsets_second+$02, Y
+    AND.b $EC : LSR #3 : STA.b $08
     
     REP #$10
     
@@ -13433,8 +13484,8 @@ TileDetect_ResetState:
     STZ.w $0366
     STZ.w $036D
     STZ.w $036F
-    STZ.w $03E5
-    STZ.w $03E7
+    STZ.w $02E5
+    STZ.w $02E7
     STZ.w $02EE
     STZ.w $02F6
     STZ.w $03F1
@@ -13458,7 +13509,7 @@ TileDetect_Execute_modules:
     dw TileCollision_Nothing           ; 0x06 - $DC54 Do nothing. Normal tile.
     dw TileCollision_Nothing           ; 0x07 - $DC54 Do nothing. Normal tile.
     
-    dw TileCollision_ManualStairs      ; 0x08 - $DC86 Tests and sets bits from $0A into $58
+    dw TileCollision_DeepWater         ; 0x08 - $DCB6 Tests and sets bits from $0A into $58
     dw TileCollision_ShallowWater      ; 0x09 - $DD1B Shallow water
     dw TileCollision_ShortWaterLadder  ; 0x0A - $DCBC Tests and sets bits from $0A into $0343
     dw TileCollision_StandardCollision ; 0x0B - $DC50 Tests and sets bits from $0A into $0E
@@ -13566,14 +13617,14 @@ TileDetect_Execute_modules:
     dw TileCollision_Nothing       ; 0x66 - $DC54 Do nothing. Normal tile.
     dw TileCollision_CrystalPeg_Up ; 0x67 - $DE17 
     
-    dw TileCollision_Conveyor_Upwards   ; 0x68 - $DE29 
-    dw TileCollision_Conveyor_Downwards ; 0x69 - $DE2D 
-    dw TileCollision_Conveyor_Leftwards ; 0x6A - $DE35 
-    dw TileCollision_Conveyor_Leftwards ; 0x6B - $DE3A 
-    dw TileCollision_StandardCollision  ; 0x6C - $DC50 
-    dw TileCollision_StandardCollision  ; 0x6D - $DC50 
-    dw TileCollision_StandardCollision  ; 0x6E - $DC50 
-    dw TileCollision_StandardCollision  ; 0x6F - $DC50 
+    dw TileCollision_Conveyor_Upwards    ; 0x68 - $DE29 
+    dw TileCollision_Conveyor_Downwards  ; 0x69 - $DE2D 
+    dw TileCollision_Conveyor_Leftwards  ; 0x6A - $DE35 
+    dw TileCollision_Conveyor_Rightwards ; 0x6B - $DE3A 
+    dw TileCollision_StandardCollision   ; 0x6C - $DC50 
+    dw TileCollision_StandardCollision   ; 0x6D - $DC50 
+    dw TileCollision_StandardCollision   ; 0x6E - $DC50 
+    dw TileCollision_StandardCollision   ; 0x6F - $DC50 
     
     dw TileCollision_ManipulablyReplaced ; 0x70 - $DD41 Pot attribute 0
     dw TileCollision_ManipulablyReplaced ; 0x71 - $DD41 Pot attribute 1
@@ -13822,7 +13873,7 @@ TileDetection_Execute_overworld_modules:
     dw TileCollision_StandardCollision ; 0x01 - $DC50 Blocked
     dw TileCollision_StandardCollision ; 0x02 - $DC50 Blocked
     dw TileCollision_StandardCollision ; 0x03 - $DC50 Blocked
-    dw TileCollision_Slope             ; 0x04 - $DC61 ????
+    dw TileCollision_ThickGrass        ; 0x04 - $DE61 Grass tile
     dw TileCollision_NothingOW         ; 0x05 - $DE5B Normal tile (no interaction)
     dw TileCollision_NothingOW         ; 0x06 - $DE5B Normal tile
     dw TileCollision_NothingOW         ; 0x07 - $DE5B 
@@ -13892,7 +13943,7 @@ TileDetection_Execute_overworld_modules:
     
     dw TileCollision_ThickGrass        ; 0x40 - $DE61 Grass tile
     dw TileCollision_NothingOW         ; 0x41 - $DE5B 
-    dw TileCollision_NothingOW         ; 0x42 -  $DF09 ????
+    dw TileCollision_GraveStone        ; 0x42 - $DF09
     dw TileCollision_StandardCollision ; 0x43 - $DC50 
     dw TileCollision_Spike             ; 0x44 - $DDB1 Cactus tile
     dw TileCollision_NothingOW         ; 0x45 - $DE5B 
@@ -13938,7 +13989,7 @@ TileDetection_Execute_overworld_modules:
     dw TileCollision_Conveyor_Upwards    ; 0x68 - $DE29 
     dw TileCollision_Conveyor_Downwards  ; 0x69 - $DE2D 
     dw TileCollision_Conveyor_Leftwards  ; 0x6A - $DE35 
-    dw TileCollision_Conveyor_Rightwards ; 0x6B - $DE3A 
+    dw TileCollision_Conveyor_Rightwards ; 0x6B - $DE3A
     dw TileCollision_NothingOW           ; 0x6C - $DE5B 
     dw TileCollision_NothingOW           ; 0x6D - $DE5B 
     dw TileCollision_NothingOW           ; 0x6E - $DE5B 
@@ -14221,7 +14272,7 @@ TileCollision_Pit:
     ; I think this is saying that if Link's on a Somaria platform, we won't
     ; treat it as something he can fall into.
     LDA.w $02F5 : AND.w #$00FF : BNE .cant_fall_into_pits
-        LDA.b $04 : TSB.b $59
+        LDA.b $0A : TSB.b $59
     
     .cant_fall_into_pits
     
@@ -14496,7 +14547,7 @@ TileCollision_SpikeFloor:
     ; The invincibility mentioned in this routine occurs after beating a boss
     ; fight, not by using some item or anything like that.
     
-    LDA.w $0FFC : BNE .Invincible
+    LDA.w $0FFC : BNE .invincible
         LDA.w $0403 : AND.w #$0080 : BNE .invincible
             LDA.b $0A : ASL #4 : TSB.w $02EE
     
@@ -14758,7 +14809,7 @@ TileCollision_UnusedCornerType:
     RTS
 }
 
-; $03DEF1-$03DFFE LOCAL JUMP LOCATION
+; $03DEF1-$03DEFE LOCAL JUMP LOCATION
 TileCollision_EasternRuinsCorner:
 {
     LDA.b $06 : STA.b $76
@@ -14918,11 +14969,11 @@ FlagMovingIntoSlopes_Vertical:
         
         LDY.b $30 : BEQ .BRANCH_EPSILON
             BPL .BRANCH_ZETA
-                EOR.b #$FF
+                EOR.b #$FF : INC
 
             .BRANCH_ZETA
-
-            INC : STA.b $00
+            
+            STA.b $00
             
             BRA .BRANCH_THETA
 
@@ -15226,7 +15277,7 @@ Link_HandleVelocity:
         LDA.b $23 : STA.b $03
                     STA.b $41
         
-        BRL .BRANCH_ALIF ; TODO: Where is this supposed to go?
+        BRL Link_HandleVelocityAndSandDrag
     
     .playerCanMove
     
@@ -15331,6 +15382,7 @@ Link_HandleVelocity:
         
         .BRANCH_RHO
         
+        ; OPTIMIZE: UNUSED: The branch is always taken because of the AND.b #$00.
         LDA.b $67 : AND.b #$00 : BEQ .BRANCH_SIGMA
             INX
         
@@ -15371,7 +15423,7 @@ Link_HandleVelocity:
         LDA.b $67
         
         AND.b $0C : BEQ .BRANCH_PHI
-            AND.b #$0D : BEQ .BRANCH_CHI
+            AND.b $0D : BEQ .BRANCH_CHI
                 LDA.b $0A, X : EOR.b #$FF : INC : STA.b $0A, X
             
             .BRANCH_CHI
@@ -15417,7 +15469,7 @@ LinkHop_FindArbitraryLandingSpot:
     ; Is Link using the quake medallion?
     LDA.b $5D : CMP.b #$0A : BEQ .BRANCH_KAPPA
         ; If it's 2, you can't move. Hold Link in place.
-        LDA.w $02F5 : CMP.b #$02 : BEQ .BRANCH_ALIF
+        LDA.w $02F5 : CMP.b #$02 : BEQ Link_HandleVelocityAndSandDrag
     
     .BRANCH_KAPPA
     
@@ -15484,7 +15536,7 @@ Link_HandleVelocityAndSandDrag:
     ; Otherwise, Link and/or the camera will shake as he alternates between
     ; Getting through the wall and getting pushed back.
     LDA.b $20 : SEC : SBC.b $00 : STA.b $30
-    LDA.b $22 : SEC : SBC.b $01 : STA.b $22
+    LDA.b $22 : SEC : SBC.b $01 : STA.b $31
     
     ; $03E402 ALTERNATE ENTRY POINT
     .return
@@ -15528,7 +15580,7 @@ HandleSwimStrokeAndSubpixels:
     STZ.b $27
     STZ.b $28
     
-    SEP #$20
+    REP #$20
     
     LDX.b #$02
     
@@ -15543,7 +15595,7 @@ HandleSwimStrokeAndSubpixels:
         
         .BRANCH_ALPHA
         
-        LDA.w $032B, X : ASL TAY
+        LDA.w $032B, X : ASL : TAY
         
         LDA.w $034A : AND.w #$00FF : BEQ .BRANCH_BETA
             ASL #3 : STA.b $00
@@ -15571,7 +15623,7 @@ HandleSwimStrokeAndSubpixels:
         .BRANCH_EPSILON
             
         LDA.w #$0000 : STA.w $0334, X
-                       STA.w $033B, X
+                       STA.w $032B, X
             
         BRA .BRANCH_ZETA
         
@@ -15579,7 +15631,7 @@ HandleSwimStrokeAndSubpixels:
         
         PHA
         
-        TXA : CLC : ADC.w $0338, X : ASL TAY
+        TXA : CLC : ADC.w $0338, X : ASL : TAY
         LDA.w SwimmingThrustDirectionBit, Y : ORA.b $67 : STA.b $67
         
         PLA : CMP.w $0334, X : BCC .BRANCH_ZETA
@@ -15587,14 +15639,12 @@ HandleSwimStrokeAndSubpixels:
         
         .BRANCH_ZETA
         
-        STZ.w $033C, X
+        STA.w $033C, X
         
         STA.b $08, X
         
         LDA.b $6A : BEQ .BRANCH_THETA
-            STA.b $08
-            
-            LSR : LSR : STA.b $00
+            LDA.b $08, X : LSR : LSR : STA.b $00
             
             LDA.b $08, X : SEC : SBC.b $00 : STA.b $08, X
         
@@ -15632,7 +15682,7 @@ HandleSwimStrokeAndSubpixels:
     
     .BRANCH_XI
     
-        LDA.b $08, X : ADC.w $002A, Y : STA.w $002A, Y
+        LDA.b $08, X : CLC : ADC.w $002A, Y : STA.w $002A, Y
         
         PHY : PHP
         
@@ -15662,7 +15712,7 @@ HandleSwimStrokeAndSubpixels:
         
         .BRANCH_NU
         
-        ASL #4 : ORA.b $08, X : STA.w $0027, X
+        ASL #4 : ORA.b $08, X : STA.w $0027, Y
         
         DEY
     DEX : DEX : BPL .BRANCH_XI
@@ -15781,15 +15831,16 @@ Link_HandleMovingFloor:
                 
                 LDY.b #$02
                 
-                ; TODO: Confirm this branch location. Kan's says it just goes to
-                ; Link_ApplyMovingFloorVelocity.
-                LDA.w $0312 : BEQ Link_ApplyMovingFloorVelocity_BRANCH_EPSILON
+                ; TODO:
+                LDA.w $0312 : BEQ .comeUpWithBetterLabel
                     BMI .BRANCH_ZETA
                         LDY.b #$01
                     
                     .BRANCH_ZETA
                     
                     TYA : TSB.b $67
+
+                .comeUpWithBetterLabel
 
     ; Bleeds into the next function.
 }
@@ -15846,18 +15897,18 @@ Link_ApplyConveyor:
 {
     LDA.w $03F3 : BEQ Link_ApplyMovingFloorVelocity_return
         LDA.b $24 : BEQ .BRANCH_ALPHA
-            CMP.b #$FF : BEQ Link_ApplyMovingFloorVelocity_return
+            CMP.b #$FF : BNE Link_ApplyMovingFloorVelocity_return
         
         .BRANCH_ALPHA
         
-        LDA.w $0376 : AND.b #$01 : BEQ Link_ApplyMovingFloorVelocity_return
+        LDA.w $0376 : AND.b #$01 : BNE Link_ApplyMovingFloorVelocity_return
             LDA.b $5D : CMP.b #$13 : BEQ Link_ApplyMovingFloorVelocity_return
-                LDA.b $4D : BEQ Link_ApplyMovingFloorVelocity_return
+                LDA.b $4D : BNE Link_ApplyMovingFloorVelocity_return
                     LDA.w $0372 : BEQ .BRANCH_BETA
                         LDA.w $02F1 : CMP.b #$20 : BNE .BRANCH_BETA
                             LDY.w $03F3 : DEY
                             LDA.w Pool_Link_ApplyConveyor_walking_direction_flags, Y
-                            AND.b $67 : BEQ Link_ApplyMovingFloorVelocity_return
+                            AND.b $67 : BNE Link_ApplyMovingFloorVelocity_return
                     
                     .BRANCH_BETA
                     
@@ -15974,7 +16025,7 @@ Link_HandleMovingAnimation_MainEntry:
     
     ; Is Link moving / pushing?
     LDA.b $26 : BNE .isPushing
-        BRL .BRANCH_PSI
+        BRL Link_HandleMovingAnimation_StartWithDash_BRANCH_PSI
     
     .isPushing
     
@@ -17159,8 +17210,8 @@ PushBlock_ApplyVelocity:
                     ; Push the sprite because a pushable block is colliding
                     ; with it?
                     LDA.w $05F8, Y : LSR : TAY
-                    LDA.w Pool_PushBlock_ApplyVelocity_recoil_x, Y : STA.w $0F40, X
-                    LDA.w Pool_PushBlock_ApplyVelocity_recoil_y, Y : STA.w $0F30, X
+                    LDA.w Pool_PushBlock_Recoil_recoil_x, Y : STA.w $0F40, X
+                    LDA.w Pool_PushBlock_Recoil_recoil_y, Y : STA.w $0F30, X
                     
                     PLY
             
@@ -17175,8 +17226,8 @@ PushBlock_ApplyVelocity:
 }
 
 
-; $03EF61-$03EFB8 DATA
-Pool_PushBlock_ApplyVelocity:
+; $03EF61-$03EF68 DATA
+Pool_PushBlock_Recoil:
 {
     ; $03EF61
     .recoil_x
@@ -17283,7 +17334,7 @@ PushBlock_HandleCollision:
     
     REP #$20
     
-    LDA.b $67 : AND.b #$000F
+    LDA.b $67 : AND.w #$000F
     
     LDY.b #$06
     
@@ -17331,7 +17382,7 @@ PushBlock_HandleCollision:
     STA.b $08
 
     LDA.b ($0E)
-    CLC : ADC.w Pool_PushBlock_HandleCollision_block_coords_address_perpendicular, Y
+    CLC : ADC.w Pool_PushBlock_HandleCollision_block_offset_on_axis, Y
     STA.b $0A
     
     LDA.b $48 : AND.w #$FFFB : STA.b $48
@@ -17512,7 +17563,7 @@ Underworld_DrawSinglePushBlock:
     LDA.b #$20 : STA.b ($90), Y
 
     INY
-    TYA : SEC : SBC.b $04 : LSR : LSR : TAY
+    TYA : SEC : SBC.b #$04 : LSR : LSR : TAY
     
     ; Write data to extended OAM portion.
     LDA.b #$02 : STA.b ($92), Y
@@ -17573,7 +17624,7 @@ Init_Player:
     
     LDA.b $67 : AND.b #$F0 : STA.b $67
     
-    STZ.w $02F2
+    STZ.w $02F5
     STZ.w $0079
     
     PLB
@@ -17608,7 +17659,7 @@ Player_ResetState:
     STZ.w $031E
     STZ.w $02F2
     STZ.w $02F8
-    STZ.w $02FA
+    STZ.w $02EA
     STZ.w $02E9
     STZ.w $02DB
 
@@ -17835,7 +17886,7 @@ HandleLinkOnSpiralStairs:
     
     .BRANCH_IOTA
     
-    LDA.b #F8 : STA.b $00
+    LDA.b #$F8 : STA.b $00
     LDA.b #$FF : STA.b $01
     
     LDA.w $0462 : AND.b #$04 : BNE .BRANCH_KAPPA

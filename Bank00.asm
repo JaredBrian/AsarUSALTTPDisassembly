@@ -549,7 +549,7 @@ Vram_EraseTilemaps:
     
     LDA.w #$007F : STA.b !fillBg_3
     
-    LDA.w #$0003
+    LDA.w #$0300
     
     BRA .fillTilemaps
 
@@ -1783,7 +1783,7 @@ NMI_DoUpdates:
         REP #$10
         
         ; Update VRAM target address after writes to $2119.
-        LDY.w #$0080 : STY.w SNES.VRAMAddrIncrementVal
+        LDX.w #$0080 : STX.w SNES.VRAMAddrIncrementVa
         
         ; Dma target address is $2118, write two registers once, autoincrement
         ; source address.
@@ -2199,7 +2199,7 @@ NMI_UpdateMovingWallTilemap:
     ; Transfer data on channel 0.
     STY.w SNES.DMAChannelEnable
     
-    REP #$20
+    SEP #$20
     
     RTS
 }
@@ -2215,7 +2215,7 @@ NMI_DoNothing:
 ; ==============================================================================
 
 ; $000E4C-$000E53 DATA
-NMI_UpdateLoadLightWorldMap_VRAM_offset:
+NMI_LightWorldMode7Tilemap_VRAM_offset:
 {
     dw $0000, $0020, $1000, $1020
 }
@@ -2425,7 +2425,7 @@ NMI_UpdateChr_Bg0:
     ; Set VRAM target to $2000 (word).
     LDA.w #$2000
     
-    BRA NMI_UpdateChr_doUpdate
+    BRA NMI_UpdateChr_Spr3_doUpdate
 }
 
 ; ==============================================================================
@@ -2438,7 +2438,7 @@ NMI_UpdateChr_Bg1:
     ; Set VRAM target to $2800 (word).
     LDA.w #$2800
     
-    BRA NMI_UpdateChr_doUpdate
+    BRA NMI_UpdateChr_Spr3_doUpdate
 }
 
 ; ==============================================================================
@@ -2451,7 +2451,7 @@ NMI_UpdateChr_Bg2:
     ; Set VRAM target to $3000 (word).
     LDA.w #$3000
     
-    BRA NMI_UpdateChr_doUpdate
+    BRA NMI_UpdateChr_Spr3_doUpdate
 }
 
 ; ==============================================================================
@@ -2464,7 +2464,7 @@ NMI_UpdateChr_Bg3:
     ; Set VRAM target to $3800 (word).
     LDA.w #$3800
     
-    BRA NMI_UpdateChr_doUpdate
+    BRA NMI_UpdateChr_Spr3_doUpdate
 }
 
 ; ==============================================================================
@@ -2511,7 +2511,7 @@ NMI_UpdateChr_Spr2:
     ; Set VRAM target to $5000 (word).
     LDA.w #$5000
     
-    BRA NMI_UpdateChr_doUpdate
+    BRA NMI_UpdateChr_Spr3_doUpdate
 }
 
 ; ==============================================================================
@@ -2624,7 +2624,7 @@ NMI_UpdateBg3ChrForDeathMode:
     LDY.b #$7E : STY.w DMA.0_SourceAddrBank
     
     ; Write 0x0800 bytes.
-    LDA.b #$0800 : STA.w DMA.0_TransferSizeLow
+    LDA.w #$0800 : STA.w DMA.0_TransferSizeLow
     
     ; Transfer data on channel 1.
     LDY.b #$01 : STY.w SNES.DMAChannelEnable
@@ -2713,7 +2713,7 @@ NMI_UpdateStarTiles:
     ; Transfer data on channel 1.
     LDA.b #$01 : STA.w SNES.DMAChannelEnable
     
-    REP #$10
+    SEP #$10
     
     RTS
 }
@@ -2821,7 +2821,7 @@ Underworld_PrepareNextRoomQuadrantUpload:
     
     PLX
     
-    SEP #$20
+    SEP #$30
     
     LDA.w $045C : CLC : ADC.b #$04 : STA.w $045C
     
@@ -3046,7 +3046,7 @@ NMI_UpdateIrqGfx:
 {
     LDA.w $1F0C : BEQ .noTransfer
         ; Increment VRAM address when $2119 is written.
-        LDA.b #$80 : STA.w SENS.VRAMAddrIncrementVal
+        LDA.b #$80 : STA.w SNES.VRAMAddrIncrementVal
         
         REP #$20
         
@@ -9687,7 +9687,7 @@ LoadItemGFXIntoWRAM4BPPBuffer:
     SEP #$30
     
     LDY.b #$60
-    JSL.l Decomp_spr_low
+    JSR.w Decomp_spr_low
     
     REP #$30
     
