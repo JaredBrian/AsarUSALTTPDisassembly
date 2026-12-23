@@ -1358,9 +1358,9 @@ struct WRAM $7E0000
     .DunFloor: skip $02
         ; Indicates the current floor the player is on in a dungeon. The highest
         ; floor possible is 9 and the Lowest is B9.
-        ;   0x00 - Floor 1
-        ;   Positive values indingating floors above the ground floor.
-        ;   Negative values indicate basement floors.
+        ;     0x00 - Floor 1
+        ;     Positive values indingating floors above the ground floor.
+        ;     Negative values indicate basement floors.
 
     ; $A6[0x01] - (Dungeon, Camera)
     .DunCamHBoundsIndex: skip $01
@@ -1370,8 +1370,8 @@ struct WRAM $7E0000
         ; the index used when mapping the current camera/quadrant configuration
         ; to the room's visited-quadrant flags.
         ; Used as a byte offset into the horizontal camera-bound pairs:
-        ;   0x00 - Small-region bounds: west $0608, east $060C.
-        ;   0x02 - Large-region bounds: west $060A, east $060E.
+        ;     0x00 - Small-region bounds: west $0608, east $060C.
+        ;     0x02 - Large-region bounds: west $060A, east $060E.
         ;
         ; This is also initialized to $02 during overworld setup, but does not 
         ; affect ordinary overworld camera behavior.
@@ -2285,13 +2285,6 @@ struct WRAM $7E0000
         ; 24bit pointer address tables. Is only used while loading dungeon
         ; objects.
 
-    ; $0112[0x01] - (Dungeon, Item)
-    .MedallionScene: skip $01
-        ; Apparently a flag indicating medallions are falling.
-        ; Stops the Menu from being dropped down too. It seems to work as
-        ; a flag for any general extended animation that is currently in
-        ; progress. Is also set during a blast wall opening scene.
-
     ; $0112[0x01] - (Dungeon, Overworld, Item, Ancilla)
     .SpellOrBlastWallBusy: skip $01
         ; While nonzero, normal dungeon and overworld play skip the Start
@@ -2500,70 +2493,71 @@ struct WRAM $7E0000
         ;     %10/$80 - Pan left
         ;     %11/$C0 - Also left pan, bit 7 takes priority over bit 6.
         ; s - The ID of the sound to play.
-        ; 0x00 - none (no change)
-        ; 0x01 - small sword swing 1 (Fighter Sword)
-        ; 0x02 - small sword swing 2 (Fighter Sword)
-        ; 0x03 - medium sword swing 1 (Master Sword and up)
-        ; 0x04 - fierce sword swing 2 (Master Sword and up)
-        ; 0x05 - object clinking against the wall
-        ; 0x06 - object clinking the player's shield or a hollow door when poked
-        ; 0x07 - shooting arrow (or red Goriyas shooting fireballs)
-        ; 0x08 - arrow hitting wall
-        ; 0x09 - really quiet sound
-        ; 0x0A - hookshot cranking
-        ; 0x0B - door shutting
-        ; 0x0C - loud thud / heavy door shutting
-        ; 0x0D - magic powder noise
-        ; 0x0E - fire rod being fired
-        ; 0x0F - ice rod being fired
-        ; 0x10 - hammer being used? TODO:
-        ; 0x11 - hammer pounding down stake
+        ; 0x00 - None (no change)
+        ; 0x01 - Small sword swing 1 (Fighter Sword)
+        ; 0x02 - Small sword swing 2 (Fighter Sword)
+        ; 0x03 - Medium sword swing 1 (Master Sword and up)
+        ; 0x04 - Fierce sword swing 2 (Master Sword and up)
+        ; 0x05 - Object clinking against the wall
+        ; 0x06 - Object clinking the player's shield or a hollow door when poked
+        ; 0x07 - Shooting arrow (or red Goriyas shooting fireballs)
+        ; 0x08 - Arrow hitting wall
+        ; 0x09 - Really quiet sound
+        ; 0x0A - Hookshot cranking
+        ; 0x0B - Door shutting
+        ; 0x0C - Loud thud / heavy door shutting
+        ; 0x0D - Magic powder noise
+        ; 0x0E - Fire rod being fired
+        ; 0x0F - Ice rod being fired
+        ; 0x10 - Hammer being used? TODO:
+        ; 0x11 - Hammer pounding down stake
         ; 0x12 - Shovel digging noise
-        ; 0x13 - playing the flute
-        ; 0x14 - the player picking something small up?
+        ; 0x13 - Playing the flute
+        ; 0x14 - The player picking something small up?
         ; 0x15 - Weird zapping noise   ; bunny link turning back into a bunny
         ; 0x16 - The player walking up staircase 1
         ; 0x17 - The player walking up staircase 2 (finishing on next floor)
         ; 0x18 - The player walking down staircase 1
         ; 0x19 - The player walking down staircase 2 (finishing on next floor)
         ; 0x1A - The player walking through grass?
-        ; 0x1B - sounds like a faint splash or thud
+        ; 0x1B - Sounds like a faint splash or thud
         ; 0x1C - The player walking in shallow water
-        ; 0x1D - picking an object up
-        ; 0x1E - some sort of hissing (walking through grass maybe?)
-        ; 0x1F - object smashing to bits
-        ; 0x20 - item falling into a pit
+        ; 0x1D - Picking an object up
+        ; 0x1E - Some sort of hissing (walking through grass maybe?)
+        ; 0x1F - Object smashing to bits
+        ; 0x20 - Item falling into a pit
         ; 0x21 - The player landing sound/ boss stepping sound
-        ; 0x22 - loud thunderous noise
-        ; 0x23 - pegasus boots slippy sound
+        ; 0x22 - Loud thunderous noise
+        ; 0x23 - Pegasus boots slippy sound
         ; 0x24 - The player making a splash in deep water
         ; 0x25 - The player walking through swampy water
         ; 0x26 - The player taking damage
         ; 0x27 - The player passing out
-        ; 0x28 - item falling onto shallow water
-        ; 0x29 - rupees refill sound
-        ; 0x2A - whiffy sound    ; aslo fire rod sound?
-        ; 0x2B - low life warning beep
-        ; 0x2C - pulling master sword out
-        ; 0x2D - taking magic power damage from enemy
+        ; 0x28 - Item falling onto shallow water
+        ; 0x29 - Rupees refill sound
+        ; 0x2A - Whiffy sound    ; aslo fire rod sound?
+        ; 0x2B - Low life warning beep
+        ; 0x2C - Pulling master sword out
+        ; 0x2D - Taking magic power damage from enemy
         ; 0x2E - Seems like a sound related to Ganon's Tower opening
         ; 0x2F - Seems like a sound related to Ganon's Tower opening
-        ; 0x30 - chicken getting owned
-        ; 0x31 - big fairy healing your wounds
+        ; 0x30 - Chicken getting owned
+        ; 0x31 - Big fairy healing your wounds
         ; 0x32 - Whooshing noise, bug net swing
-        ; 0x33 - cheesy noise that happens when Agahnim makes chicks disappear
-        ; 0x34 - cheesy noise that happens when Agahnim makes chicks disappear
-        ; 0x35 - faint rumbling noise
-        ; 0x36 - faint rumbling noise
-        ; 0x37 - spin attack has powered up
-        ; 0x38 - swimming noise
-        ; 0x39 - thunderous noise while Ganon's tower opens
-        ; 0x3A - some kind of clinky hit
-        ; 0x3B - sounds like magic powder but unfamiliar
+        ; 0x33 - Cheesy noise that happens when Agahnim makes chicks disappear
+        ; 0x34 - Cheesy noise that happens when Agahnim makes chicks disappear
+        ; 0x35 - Faint rumbling noise
+        ; 0x36 - Faint rumbling noise
+        ; 0x37 - Spin attack has powered up
+        ; 0x38 - Swimming noise
+        ; 0x39 - Thunderous noise while Ganon's tower opens
+        ; 0x3A - Some kind of clinky hit
+        ; 0x3B - Sounds like magic powder but unfamiliar
         ; 0x3C - Error noise
-        ; 0x3D - something big falling into water? (Argghus?)
-        ; 0x3E - playing the flute (quieter)
-        ; 0x3F - magic powder
+        ; 0x3D - Something big falling into water? (Argghus?)
+        ; 0x3E - Playing the flute (quieter)
+        ; 0x3F - Magic powder again?
+        ; TODO: Come up with better names for all of these.
 
     ; $012F[0x01] - (SFX)
     .SFX2: skip $01
@@ -2575,58 +2569,58 @@ struct WRAM $7E0000
         ;     %10/$80 - Pan left
         ;     %11/$C0 - Also left pan, bit 7 takes priority over bit 6.
         ; s - The ID of the sound to play.
-        ; 0x00 - none (no change)
-        ; 0x01 - master sword beam
-        ; 0x02 - unintelligble switch noise
-        ; 0x03 - ????? yet another loud thud  ; TODO: loud stomp /door?
+        ; 0x00 - None (no change)
+        ; 0x01 - Master sword beam
+        ; 0x02 - Unintelligble switch noise
+        ; 0x03 - Yet another loud thud  ; TODO: loud stomp /door?
         ; 0x04 - Nutcase soldier getting pissed off
-        ; 0x05 - shooting a fireball (Lynel)
-        ; 0x06 - ?????    ; low whoosh sound
-        ; 0x07 - giant metal balls coming out of nodes
-        ; 0x08 - normal enemy taking a big hit
-        ; 0x09 - normal enemy dying
-        ; 0x0A - collecting rupee
-        ; 0x0B - collecting single heart
-        ; 0x0C - text scrolling flute noise
-        ; 0x0D - single heart filling in on HUD
-        ; 0x0E - sound of a chest being opened
-        ; 0x0F - you got an item sound 1 ; key item out of chest
-        ; 0x10 - switching to map sound effect
-        ; 0x11 - menu screen going down
-        ; 0x12 - menu screen going up
-        ; 0x13 - throwing an item
-        ; 0x14 - clink (not sure what it's used for)
-        ; 0x15 - loud thud 1   ; armous bounce?
-        ; 0x16 - loud thud 2   ; armous bounce?
-        ; 0x17 - rats
-        ; 0x18 - dragging something
-        ; 0x19 - zora shooting fireball
-        ; 0x1A - minor puzzle solved   ; secret revealed
-        ; 0x1B - major puzzle solved   ; secret revealed
-        ; 0x1C - doing minor damage to enemy
-        ; 0x1D - taking magic power damage from enemy
-        ; 0x1E - keese flitting around
+        ; 0x05 - Shooting a fireball (Lynel)
+        ; 0x06 - Low whoosh sound
+        ; 0x07 - Giant metal balls coming out of nodes
+        ; 0x08 - Normal enemy taking a big hit
+        ; 0x09 - Normal enemy dying
+        ; 0x0A - Collecting rupee
+        ; 0x0B - Collecting single heart
+        ; 0x0C - Text scrolling flute noise
+        ; 0x0D - Single heart filling in on HUD
+        ; 0x0E - Sound of a chest being opened
+        ; 0x0F - You got an item sound 1 ; key item out of chest
+        ; 0x10 - Switching to map sound effect
+        ; 0x11 - Menu screen going down
+        ; 0x12 - Menu screen going up
+        ; 0x13 - Throwing an item
+        ; 0x14 - Clink (not sure what it's used for)
+        ; 0x15 - Loud thud 1   ; armous bounce?
+        ; 0x16 - Loud thud 2   ; armous bounce?
+        ; 0x17 - Rats
+        ; 0x18 - Dragging something
+        ; 0x19 - Zora shooting fireball
+        ; 0x1A - Minor puzzle solved   ; secret revealed
+        ; 0x1B - Major puzzle solved   ; secret revealed
+        ; 0x1C - Doing minor damage to enemy
+        ; 0x1D - Taking magic power damage from enemy
+        ; 0x1E - Keese flitting around
         ; 0x1F - Link screaming when he falls into a hole
-        ; 0x20 - switch menu item
-        ; 0x21 - boss taking damage
-        ; 0x22 - boss dying
-        ; 0x23 - spin attack sound
-        ; 0x24 - switching between different mode 7 map perspectives
-        ; 0x25 - triggering a switch
+        ; 0x20 - Switch menu item
+        ; 0x21 - Boss taking damage
+        ; 0x22 - Boss dying
+        ; 0x23 - Spin attack sound
+        ; 0x24 - Switching between different mode 7 map perspectives
+        ; 0x25 - Triggering a switch
         ; 0x26 - Agahnim's lightning
         ; 0x27 - Agahnim powering up an attack
         ; 0x28 - Agahnim / Ganon teleporting
         ; 0x29 - Agahnim shooting a beam
-        ; 0x2A - tougher enemy taking damage.
+        ; 0x2A - Tougher enemy taking damage.
         ; 0x2B - The player getting electrocuted
-        ; 0x2C - bees buzzing
+        ; 0x2C - Bees buzzing
         ; 0x2D - Major achievement completed (e.g. getting a piece of heart)
         ; 0x2E - Major item obtained (e.g. Pendant or Heart Container)
-        ; 0x2F - obtained small key
-        ; 0x30 - blob popping out of ground
+        ; 0x2F - Obtained small key
+        ; 0x30 - Blob popping out of ground
         ; 0x31 - Moldorm's weird track like noise
-        ; 0x32 - bouncing off a bungie
-        ; 0x33 - short unknown jingle
+        ; 0x32 - Bouncing off a bungie
+        ; 0x33 - Short unknown jingle
         ; 0x34 - Sounds like defunct version of sound 0x35 below. Seems to be
         ;        unused.
         ; 0x35 - Sound that plays in response to picking up a heart container
@@ -2639,12 +2633,13 @@ struct WRAM $7E0000
         ; 0x3D - ...
         ; 0x3E - Unused drum roll thing? need to be confirmed
         ; 0x3F - More minor fanfares
+        ; TODO: Come up with better names for all of these.
 
     ; $0130[0x01] - (SFX)
     .LastMusic: skip $01
         ; Stores the last non-0 value that was stored in MusicControl. Mostly
-        ; used to check when we need to set the volume back to full after setting
-        ; it to half.
+        ; used to check when we need to set the volume back to full after
+        ; setting it to half.
 
     ; $0131[0x01] - (SFX)
     .LastAmbient: skip $01
@@ -2664,9 +2659,10 @@ struct WRAM $7E0000
 
     ; $0134[0x02] - (Dungeon, NMI, Overworld)
     .AnimatedTargetVRAM: skip $02
-        ; VRAM target address for animated tiles. The animated tiles are uploaded
-        ; via DMA during NMI every frame (reguardless if the animation frame has
-        ; changed or not) and this is the VRAM address where they will end up.
+        ; VRAM target address for animated tiles. The animated tiles are 
+        ; uploaded via DMA during NMI every frame (reguardless if the
+        ; animation frame has changed or not) and this is the VRAM address
+        ; where they will end up.
         ; $3B00 - For dungeon animated tiles.
         ; $3C00 - For overworld animated tiles.
 
@@ -2683,8 +2679,8 @@ struct WRAM $7E0000
     ; $01FF[0x01] - 
     .Stack: skip $01
         ; The start of the Normal (Non-IRQ) stack. Every time you run a PHA/PLA
-        ; or make a jump with a JSR/JSL those values are written here starting at
-        ; $01FF and moving up to $0137. It is technically possible to go past
+        ; or make a jump with a JSR/JSL those values are written here starting 
+        ; at $01FF and moving up to $0137. It is technically possible to go past
         ; $0137 but I guess the devs decided that the game would never use that
         ; much space in the stack.
 
@@ -2906,15 +2902,36 @@ struct WRAM $7E0000
         ; A timer used to control push blocks.
 
     ; $02C5[0x01] - (Player)
-    .PlayerJumpDelay: skip $01
-        ; Related to PlayerRecoilTimer. Some weird timer/flag when doing very 
-        ; long jumps or recoils. Seems to cause the player to hesitate briefly 
-        ; before actually jumping.
+    .PlayerHopMoveDelay: skip $01
+        ; Spaces out Link's movement early in certain jumps, such as jumping
+        ; up-screen off a ledge to a landing spot several tiles away.
+        ;
+        ; Used when PlayerRecoilTimer is 0x21 or higher, On each qualifying
+        ; update, decrement $02C5:
+        ;   0x00-0x7F after decrement - Skip the hop movement update.
+        ;   0x80-0xFF after decrement - Apply movement and reload from $46 >> 4.
+        ;
+        ; For example, reloading to 0x02 skips the next two movement updates.
+        ; Once $46 reaches 0x20, movement is no longer gated by this counter.
 
     ; $02C6[0x01] - (Player)
-    .BounceShift: skip $01
-        ; Seems to be a counter for the player's bouncing and how many shifts
-        ; right to perform.
+    .PlayerLandingBounceCount: skip $01
+        ; Controls the small upward rebounds the player can make on landing.
+        ; Used after knockback (enemy hits, dash bonks, spikes/cacti, or bomb
+        ; blasts), when hopping into or out of water, when dropping from certain
+        ; dungeon ledges, when jumping up-screen off an overworld ledge, and
+        ; when jumping out of bed.
+        ;
+        ; Reset to 0x00 during normal ground movement. On a landing check while
+        ; descending, increment this counter and use the new value:
+        ;   0x01 - Set upward speed ($29) to $02C7 >> 1.
+        ;   0x02 - Set upward speed to $02C7 >> 2.
+        ;   0x03 - Set upward speed to $02C7 >> 1 again.
+        ;   0x04 - Give no upward kick and set the counter back to 0x03.
+        ;
+        ; A calculated speed of zero also sets the counter to 0x03. A blocked
+        ; room or screen transition can set it to 0x03 early to prevent another
+        ; rebound.
 
     ; $02C7[0x01] - (Player)
     .PlayerRecoilTimerTemp: skip $01
@@ -2976,8 +2993,9 @@ struct WRAM $7E0000
 
     ; $02D2[0x01] - (Tagalong, Player)
     .TagalongGrabTimer: skip $01
-        ; When the player loses a Tagalong object, such as the Super Bomb or the
-        ; old man, this seems to be a timer before they can be reacquired.
+        ; When the player loses a Tagalong object, such as the Super Bomb or
+        ; the old man, this timer prevents the object from being reacquired
+        ; instantly. While non-zero, prevent the object from being reacquired.
 
     ; $02D3[0x01] - (Tagalong)
     .TagalongAnimationWrite: skip $01
@@ -3022,15 +3040,18 @@ struct WRAM $7E0000
         ; 0x01, 0x03-0xFF - Holding up item with one hand pose
         ; 0x02            - Holding up item with two hands pose (e.g. triforce)
 
-    ; $02DB[0x01] - (Player)
+    ; $02DB[0x01] - (Player, Overworld)
     .PreventWarp: skip $01
-        ; Flag that prevents warp tiles from activating. Set during world
-        ; changes, but always seems cleared before it can be read. Triggered by
-        ; the Whirlpool sprite (but only when touched in Area 0x1B). The
-        ; Whirlpool sprite used is not visible to the player, and is placed in
-        ; the open perimeter gate to Hyrule Castle after beating Agahnim. I
-        ; guess they needed some mechanism to make that happen, and that sprite
-        ; was specialized in order to do so.
+        ; Prevents the player from immediately reusing an overworld ground
+        ; warp tile they land on, such as when mirroring back onto the Death
+        ; Mountain warp.
+        ;     0x00 - The ground warp tile can activate if its other checks pass.
+        ;     0x01 - Suppress ground warp tile activation until Link steps off.
+        ;
+        ; Set when starting a world change through the Magic Mirror, a ground 
+        ; warp tile, a Mirror return portal, or the Hyrule Castle gate
+        ; whirlpool. Cleared when the player tile check detects a non-warp
+        ; tile or when Player_ResetState runs.
 
     ; $02DC[0x02] - (Player)
     .PlayerXCoordCache: skip $01
@@ -3250,7 +3271,7 @@ struct WRAM $7E0000
         ;     game during development.
         ; t - Tested for exclusively with the rods bit, but no code seems to
         ;     set this particular bit. Perhaps at one point the bits for the
-        ;     two rods were separate at some point.
+        ;     two rods were separate at some point. TODO
         ; h - Hammer
         ; r - Ice Rod or Fire Rod
 
@@ -3298,8 +3319,8 @@ struct WRAM $7E0000
 
     ; $0306[0x01] - (Junk)
     .Junk_0306: skip $01
-        ; Apparently only written to as a temporary cache for the
-        ; A button action $036C but never read from.
+        ; Only written to as a temporary cache for the A button action
+        ; $036C but never read from.
 
     ; $0307[0x01] - (Item)
     .RodType: skip $01
@@ -3314,37 +3335,37 @@ struct WRAM $7E0000
     .AAction: skip $01
         ; Bitfield for certain A button presses.
         ; h... ..dt
-        ;   h - carrying/tossing item (including wishing wells)
+        ;   h - Carrying/tossing item (including wishing wells)
         ;   d - Desert prayer
-        ;   t - tree pull
+        ;   t - Tree pull
 
     ; $0309[0x01] - (Player)
     .PlayerCarryFlag: skip $01
         ; Bitfield for carry-related actions.
         ; .... ..tl
-        ;   t - tossing object
-        ;   l - lifting object
+        ;   t - Tossing object
+        ;   l - Lifting object
 
     ; $030A[0x01] - (Player, OAM)
-    .PlayerStrainAnimation: skip $01
-        ; Indexes the player's grab animation, but all nonzero values seem to
-        ; behave the same way. Used with $030B.
-        ; TODO: Investigate this.
-        ; Also, $030A-B seem to be used for the opening of the desert palace.
+    .PlayerActionPoseStep:
+        ; Selects the player's pose for the current action animation such as
+        ; grabbing, pulling, lifting, carrying, throwing, or praying to open
+        ; Desert Palace. The active action determines what each step means.
+        ; Desert Palace prayer advances from 0x00 through 0x03 and holds the
+        ; final pose. Tree pulling also uses 0x04.
 
-    ; $030A[0x01] - (Player, OAM)
-    .PlayerActionPoseStep: skip $01
-        ; Context-dependent action-pose step used by PlayerOAM_Main.
-        ; Primarily selects stages of pulling/straining, statue dragging, tree
-        ; pulling, lifting, carrying, and throwing. Usually 0x00-0x03, tree pull
-        ; also uses 0x04. The meaning of each value depends on the active action.
+    ; $030A[0x01] - (Player, Dungeon)
+    .PlayerSpiralStairMoveStep: skip $01
+        ; Tracks the player's automatic movement through a spiral staircase.
+        ; 0x00 - Moving toward the point where the player is repositioned.
+        ; 0x01 - Repositioned; lining up with the stair exit.
+        ; 0x02 - Aligned with the exit; move down-screen.
 
     ; $030B[0x01] - (Player)
     .PlayerActionPoseTimer: skip $01
-        ; Countdown for the current $030A action-pose stage. On expiration, the
-        ; active action handler loads the next pose step and its duration.
-        ; Also initialized to 0x16 during Desert Palace prayer setup while
-        ; $030A is held at 0x00.
+        ; Counts down until the player changes pose while pulling, dragging
+        ; a statue, or lifting and throwing an object. The action handler
+        ; sets the next pose step at $030A and reloads this timer.
 
     ; $030C[0x01] - (Free)
     .Free_030C: skip $01
@@ -3356,8 +3377,9 @@ struct WRAM $7E0000
 
     ; $030E[0x01] - (Junk)
     .Junk_030E: skip $01
-        ; Always seems to be set to 0, and only read during OAM handling
-        ; of the player sprite.
+        ; Cleared to 0x00 by player initialization and action resets.
+        ; Its only known read is as an offset in an unused routine for
+        ; drawing extra sprites around Link.
 
     ; $030F[0x01] - (Free)
     .Free_030F: skip $01
@@ -3377,17 +3399,27 @@ struct WRAM $7E0000
         ; player is near, +1.
 
     ; $0315[0x01] - (Player)
-    .UnknownCollisionFlag: skip $01
-        ; Seems to be a flag that is set to 0 if the player is not moving, 
-        ; and 1 if he is moving. However it doesn't seem to get reset to zero.
-        ; Set to 2 in certain scenarios, appears to be used in collision checks.
-        ; TODO: Confirm uses.
+    .LinkCollisionContext: skip $01
+        ; 0x00 - Cleared by the player-property reset.
+        ; 0x01 - Normal cardinal collision checks.
+        ; 0x02 - Extra BG1 collision checks in moving wall rooms + Normal
+        ;        cardinal collision checks.
+        ; The extra checks preserve certain door flags and sets different
+        ; push/bonk flags.
 
-    ; $0316[0x02] - (Dungeon)
-    .Unknown_0316: skip $02
-        ; TODO: Figure out wtf this actually does.
-        ; ???? bunny stuffs?
-        ; Flags which axes moving walls should push or something.
+    ; $0316[0x01] - (Player, Dungeon)
+    .MovingWallBG1Collision: skip $01
+        ; Saved nearby tile collision flags from BG1 in moving wall rooms.
+        ; Solid tile bits: 0x08 upper-left, 0x04 upper-right,
+        ;                  0x02 lower-left, 0x01 lower-right.
+        ; ORed with the normal-layer result to detect Link being pinned.
+        ; The combined byte must equal 0x0F.
+
+    ; $0317[0x01] - (Player, Junk)
+    .Junk_0317: skip $01
+        ; ORed with $0316 in Link_HandleVelocity. If the result is 0x0F,
+        ; the routine returns before normal movement but nothing ever writes
+        ; to this value.
 
     ; $0318[0x02] - (Player, Dungeon)
     .FloorY: skip $02
@@ -3499,15 +3531,19 @@ struct WRAM $7E0000
     .PlayerMaxSwimXAcc: skip $02
         ; The max X accelaration when swimming.
 
-    ; $0338[0x02] - (Player, High Junk)
-    .PlayerSwimYAccFlag: skip $02
-        ; Seems to flag acceleration to have on the Y axis while swimming.
-        ; The high byte is always written to as 00 and never read.
+    ; $0338[0x02] - (Player)
+    .PlayerSwimYMomentumDir: skip $02
+        ; Y momentum direction while swimming or sliding on ice. The high
+        ; byte is always 0.
+        ;     0x0000 = Up (negative Y)
+        ;     0x0001 = Down (positive Y)
 
-    ; $033A[0x02] - (Player, High Junk)
-    .PlayerSwimXAccFlag: skip $02
-        ; Seems to flag acceleration to have on the X axis while swimming.
-        ; The high byte is always written to as 00 and never read.
+    ; $033A[0x02] - (Player)
+    .PlayerSwimXMomentumDir: skip $02
+        ; X momentum direction while swimming or sliding on ice. The high
+        ; byte is always 0.
+        ;     0x0000 = Left (negative X)
+        ;     0x0001 = Right (positive X)
 
     ; $033C[0x02] - (Player)
     .PlayerSwimYAcc: skip $02
